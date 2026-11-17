@@ -1,7 +1,285 @@
 @page "/admin/cinnosti"
 
-<PageHeader Title="Správa činností" Icon="@Icons.Material.Filled.ListAlt" />
+@using HomeImprovements.Web.Ui
 
-<EmptyState Icon="@Icons.Material.Filled.ListAlt"
-            Title="Připravujeme"
-            Text="Tady budete upravovat seznam činností a jejich body (Krok 06)." />
+@inject ActivityService ActivityApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Správa činností" Icon="@Icons.Material.Filled.ListAlt">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddCircle"
+                   OnClick="CreateAsync">
+            Nová činnost
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3 mb-3 hi-toolbar">
+    <MudSwitch T="bool" @bind-Value="_showInactive" Color="Color.Primary" Label="Zobrazit neaktivní" />
+    @if (_items is not null)
+    {
+        <span class="hi-muted">Celkem @_items.Count(i => i.IsActive) aktivních, @_items.Count(i => !i.IsActive) neaktivních</span>
+    }
+</MudPaper>
+
+@if (_items is null)
+{
+    <div class="hi-loading"><MudProgressCircular Indeterminate="true" aria-label="Načítám" /></div>
+}
+else if (Visible.Count == 0)
+{
+    <EmptyState Icon="@Icons.Material.Filled.ListAlt"
+                Title="Žádné činnosti"
+                Text="@(_items.Count == 0 ? "Přidejte první činnost, kterou si členové rodiny budou zaznamenávat." : "Zkuste zapnout „Zobrazit neaktivní“.")" />
+}
+else
+{
+    @* Desktop: a table. Phone: cards. Both are in the page; CSS shows one of them (see app.css). *@
+    <div class="hi-only-desktop">
+        <MudTable T="ActivityListItem" Items="Visible" Hover="true" Elevation="1">
+            <HeaderContent>
+                <MudTh>Pořadí</MudTh>
+                <MudTh>Činnost</MudTh>
+                <MudTh>Popis</MudTh>
+                <MudTh>Body</MudTh>
+                <MudTh>Stav</MudTh>
+                <MudTh Style="text-align:right">Akce</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Pořadí">
+                    <div class="hi-order-cell">
+                        @MoveButtons(context)
+                        <span class="hi-muted" title="Hodnota pořadí">@context.SortOrder</span>
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Činnost">
+                    <div class="hi-user-cell @(context.IsActive ? "" : "hi-inactive")">
+                        <span class="hi-activity-icon"><MudIcon Icon="@ActivityIcons.Get(context.Icon).Svg" /></span>
+                        <div>
+                            <div>@context.Name</div>
+                            @if (context.CompletionCount > 0)
+                            {
+                                <div class="hi-muted hi-small">@CzechPlural.Entries(context.CompletionCount)</div>
+                            }
+                        </div>
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Popis"><span class="hi-truncate hi-muted" title="@context.Description">@context.Description</span></MudTd>
+                <MudTd DataLabel="Body"><StoryPointsChip Points="context.StoryPoints" /></MudTd>
+                <MudTd DataLabel="Stav">@StatusChip(context)</MudTd>
+                <MudTd DataLabel="Akce">@RowActions(context)</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </div>
+
+    <div class="hi-only-phone hi-card-list">
+        @foreach (var item in Visible)
+        {
+            <MudPaper Class="@($"pa-3 {(item.IsActive ? "" : "hi-inactive")}")" Elevation="1">
+                <div class="hi-user-card-head">
+                    <span class="hi-activity-icon hi-activity-icon-large"><MudIcon Icon="@ActivityIcons.Get(item.Icon).Svg" /></span>
+                    <div class="hi-user-card-id">
+                        <div class="hi-user-card-name">@item.Name</div>
+                        <div class="hi-chips mt-1">
+                            <StoryPointsChip Points="item.StoryPoints" />
+                            @StatusChip(item)
+                        </div>
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(item.Description))
+                {
+                    <div class="hi-muted hi-user-card-meta">@item.Description</div>
+                }
+                @if (item.CompletionCount > 0)
+                {
+                    <div class="hi-muted hi-small">@CzechPlural.Entries(item.CompletionCount)</div>
+                }
+                <div class="hi-card-actions">
+                    <div class="hi-order-cell">@MoveButtons(item)</div>
+                    @RowActions(item)
+                </div>
+            </MudPaper>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<ActivityListItem>? _items;
+    private bool _showInactive;
+
+    // Taps can arrive while the previous change is still being saved (a double tap on an arrow, for example).
+    // Running the changes one after another makes the second one act on the refreshed list instead of a stale one.
+    private readonly SemaphoreSlim _changeGate = new(1, 1);
+
+    private IReadOnlyList<ActivityListItem> Visible =>
+        _items is null ? [] : [.. _items.Where(i => _showInactive || i.IsActive)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The server-side pre-render only shows the spinner. The data is loaded once the page is live.
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _items = await ActivityApi.GetAllAsync(includeInactive: true);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _items = [];
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private static readonly DialogOptions DialogOpts = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseButton = true,
+        CloseOnEscapeKey = true,
+    };
+
+    private async Task CreateAsync()
+    {
+        var parameters = new DialogParameters<ActivityEditDialog>
+        {
+            { x => x.SuggestedSortOrder, (_items?.Count > 0 ? _items.Max(i => i.SortOrder) : 0) + 10 },
+        };
+
+        var dialog = await Dialogs.ShowAsync<ActivityEditDialog>("Nová činnost", parameters, DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: ActivityListItem created })
+        {
+            await LoadAsync();
+            Snackbar.Add($"Činnost {created.Name} byla přidána.", Severity.Success);
+        }
+    }
+
+    private async Task EditAsync(ActivityListItem item)
+    {
+        var parameters = new DialogParameters<ActivityEditDialog> { { x => x.Item, item } };
+
+        var dialog = await Dialogs.ShowAsync<ActivityEditDialog>("Upravit činnost", parameters, DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: ActivityListItem updated })
+        {
+            await LoadAsync();
+            Snackbar.Add($"Činnost {updated.Name} byla uložena.", Severity.Success);
+        }
+    }
+
+    private async Task MoveAsync(ActivityListItem item, bool up)
+    {
+        await RunAsync(() => ActivityApi.MoveAsync(item.Id, up, includeInactive: _showInactive), successMessage: null);
+    }
+
+    private async Task ToggleActiveAsync(ActivityListItem item)
+    {
+        await RunAsync(
+            () => ActivityApi.SetActiveAsync(item.Id, !item.IsActive),
+            item.IsActive ? $"Činnost {item.Name} byla deaktivována." : $"Činnost {item.Name} byla aktivována.");
+    }
+
+    private async Task DeleteAsync(ActivityListItem item)
+    {
+        var confirmed = await Dialogs.ConfirmAsync(
+            "Smazat činnost",
+            $"Opravdu trvale smazat činnost {item.Name}? Tuto akci nelze vrátit.",
+            "Smazat",
+            danger: true);
+
+        if (confirmed)
+        {
+            await RunAsync(() => ActivityApi.DeleteAsync(item.Id), $"Činnost {item.Name} byla smazána.");
+        }
+    }
+
+    /// <summary>Runs a change, shows the Czech result and refreshes the list.</summary>
+    private async Task RunAsync(Func<Task> action, string? successMessage)
+    {
+        string? message = null;
+        var severity = Severity.Success;
+
+        await _changeGate.WaitAsync();
+        try
+        {
+            try
+            {
+                await action();
+                message = successMessage;
+            }
+            catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+            {
+                message = ex.Message;
+                severity = Severity.Error;
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _changeGate.Release();
+        }
+        if (message is not null)
+        {
+            Snackbar.Add(message, severity); // after the refresh, so the message and the list agree
+        }
+    }
+
+    // ---- small pieces shared by the table and the cards ----
+
+    private static RenderFragment StatusChip(ActivityListItem item) => item.IsActive
+        ? @<MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.CheckCircle">Aktivní</MudChip>
+        : @<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Block">Neaktivní</MudChip>;
+
+    private RenderFragment MoveButtons(ActivityListItem item)
+    {
+        var visible = Visible;
+        var isFirst = visible.Count > 0 && visible[0].Id == item.Id;
+        var isLast = visible.Count > 0 && visible[^1].Id == item.Id;
+
+        return @<div class="hi-move-buttons">
+            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" Disabled="isFirst"
+                           OnClick="() => MoveAsync(item, up: true)" title="Posunout výš"
+                           aria-label="@($"Posunout činnost {item.Name} výš")" />
+            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" Disabled="isLast"
+                           OnClick="() => MoveAsync(item, up: false)" title="Posunout níž"
+                           aria-label="@($"Posunout činnost {item.Name} níž")" />
+        </div>;
+    }
+
+    private RenderFragment RowActions(ActivityListItem item) =>
+        @<div class="hi-row-actions">
+            <MudTooltip Text="Upravit">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => EditAsync(item)"
+                               aria-label="@($"Upravit činnost {item.Name}")" />
+            </MudTooltip>
+            @if (item.IsActive)
+            {
+                <MudTooltip Text="Deaktivovat">
+                    <MudIconButton Icon="@Icons.Material.Filled.VisibilityOff" OnClick="() => ToggleActiveAsync(item)"
+                                   aria-label="@($"Deaktivovat činnost {item.Name}")" />
+                </MudTooltip>
+            }
+            else
+            {
+                <MudTooltip Text="Aktivovat">
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Success" OnClick="() => ToggleActiveAsync(item)"
+                                   aria-label="@($"Aktivovat činnost {item.Name}")" />
+                </MudTooltip>
+            }
+            <MudTooltip Text="@(item.CompletionCount > 0 ? "Má záznamy, nelze smazat. Deaktivujte ji." : "Smazat")">
+                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error"
+                               Disabled="@(item.CompletionCount > 0)" OnClick="() => DeleteAsync(item)"
+                               aria-label="@($"Smazat činnost {item.Name}")" />
+            </MudTooltip>
+        </div>;
+}

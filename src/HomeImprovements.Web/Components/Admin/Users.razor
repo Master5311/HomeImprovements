@@ -161,8 +161,8 @@ else
 
         if (result is { Canceled: false, Data: UserListItem created })
         {
-            Snackbar.Add($"Uživatel {created.DisplayName} byl vytvořen.", Severity.Success);
             await LoadAsync();
+            Snackbar.Add($"Uživatel {created.DisplayName} byl vytvořen.", Severity.Success);
         }
     }
 
@@ -179,8 +179,8 @@ else
 
         if (result is { Canceled: false, Data: UserListItem updated })
         {
-            Snackbar.Add($"Změny uživatele {updated.DisplayName} byly uloženy.", Severity.Success);
             await LoadAsync();
+            Snackbar.Add($"Změny uživatele {updated.DisplayName} byly uloženy.", Severity.Success);
         }
     }
 
@@ -208,21 +208,23 @@ else
             }
         }
 
+        string message;
+        var severity = Severity.Success;
         try
         {
             await UserAdmin.SetActiveAsync(user.Id, !user.IsActive);
-            Snackbar.Add(
-                user.IsActive
-                    ? $"Uživatel {user.DisplayName} byl deaktivován."
-                    : $"Uživatel {user.DisplayName} byl aktivován.",
-                Severity.Success);
+            message = user.IsActive
+                ? $"Uživatel {user.DisplayName} byl deaktivován."
+                : $"Uživatel {user.DisplayName} byl aktivován.";
         }
         catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            message = ex.Message;
+            severity = Severity.Error;
         }
 
         await LoadAsync();
+        Snackbar.Add(message, severity); // after the refresh, so the message and the list agree
     }
 
     // ---- small pieces shared by the table and the cards ----

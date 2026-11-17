@@ -82,3 +82,4 @@ All of this was also checked end to end in a real browser (headless Edge, 25 ste
 - An empty e-mail field said "Zadejte platný e-mail." instead of "Zadejte e-mail."
 - Notifications appeared top right and covered the *Nový uživatel* button. They are now at the bottom centre (above the bottom bar on phones).
 - In the reset dialog, keyboard focus was lost when the focused button was replaced.
+- *(Found in Step 06 and fixed here too.)* After a failed save, focus was lost because the save button was disabled while saving, so Escape stopped working. The button now stays enabled and a repeated click is ignored in code.

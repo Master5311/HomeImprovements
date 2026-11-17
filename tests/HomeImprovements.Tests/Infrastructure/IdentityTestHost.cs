@@ -1,5 +1,6 @@
 using HomeImprovements.Web.Data;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -33,6 +34,16 @@ public sealed class IdentityTestHost : IDisposable
     public AsyncServiceScope CreateScope() => _root.CreateAsyncScope();
 
     public IServiceScopeFactory ScopeFactory => _root.GetRequiredService<IServiceScopeFactory>();
+
+    /// <summary>Creates contexts on the same in-memory database, like IDbContextFactory in the app.</summary>
+    public IDbContextFactory<ApplicationDbContext> DbFactory => new TestDbContextFactory(_database);
+
+    /// <summary>The activity service acting as the given user. Null means nobody is signed in.</summary>
+    public ActivityService CreateActivityService(string? actingUserId, bool cookieSaysAdmin = true)
+    {
+        var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", cookieSaysAdmin);
+        return new ActivityService(DbFactory, new AdminGuard(new FakeCurrentUser(user)), Time);
+    }
 
     /// <summary>The user admin service acting as the given user (as if that user were signed in).</summary>
     public UserAdminService CreateUserAdminService(string actingUserId, bool cookieSaysAdmin = true) =>
@@ -77,6 +88,11 @@ public sealed class IdentityTestHost : IDisposable
         _root.Dispose();
         _database.Dispose();
     }
+}
+
+public sealed class TestDbContextFactory(SqliteTestDatabase database) : IDbContextFactory<ApplicationDbContext>
+{
+    public ApplicationDbContext CreateDbContext() => database.CreateContext();
 }
 
 /// <summary>A fixed signed-in user (or nobody).</summary>

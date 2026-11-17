@@ -1,0 +1,42 @@
+@using HomeImprovements.Web.Ui
+
+@* A grid of the icons an activity can have, with a live preview of the chosen one.
+   Every option is a real button with a Czech label, so it works with touch, mouse and keyboard. *@
+<div class="hi-icon-picker">
+    <div class="hi-icon-preview" aria-live="polite">
+        <span class="hi-activity-icon hi-activity-icon-large"><MudIcon Icon="@Current.Svg" Size="Size.Large" /></span>
+        <div>
+            <div class="hi-icon-preview-label">@Current.Label</div>
+            <div class="hi-muted hi-icon-preview-hint">Vybraná ikona</div>
+        </div>
+    </div>
+
+    <div class="hi-icon-grid" role="group" aria-label="Výběr ikony">
+        @foreach (var icon in ActivityIcons.All)
+        {
+            var selected = icon.Key == Value;
+            <button type="button" class="hi-icon-option @(selected ? "is-selected" : "")"
+                    title="@icon.Label" aria-label="@icon.Label" aria-pressed="@(selected ? "true" : "false")"
+                    @onclick="() => SelectAsync(icon)">
+                <MudIcon Icon="@icon.Svg" />
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The key of the chosen icon (what is stored in the database), or null.</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    private ActivityIcon Current => ActivityIcons.Get(Value);
+
+    private async Task SelectAsync(ActivityIcon icon)
+    {
+        Value = icon.Key;
+        await ValueChanged.InvokeAsync(icon.Key);
+    }
+}

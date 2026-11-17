@@ -48,8 +48,8 @@
 
     <DialogActions>
         <MudButton OnClick="Cancel" Disabled="_saving">Zrušit</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
-                   StartIcon="@Icons.Material.Filled.Save">
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+                   StartIcon="@(_saving ? Icons.Material.Filled.HourglassTop : Icons.Material.Filled.Save)">
             Uložit
         </MudButton>
     </DialogActions>
@@ -100,6 +100,11 @@
 
     private async Task SaveAsync()
     {
+        if (_saving)
+        {
+            return; // the button stays enabled (a disabled button would drop keyboard focus), so guard here
+        }
+
         _error = null;
         await _form!.ValidateAsync();
         if (!_form.IsValid)

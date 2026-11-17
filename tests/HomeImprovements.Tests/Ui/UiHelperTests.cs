@@ -55,4 +55,14 @@ public class CzechPluralTests
     {
         Assert.Equal(expected, CzechPlural.StoryPoints(count));
     }
+
+    [Theory]
+    [InlineData(1, "1 záznam")]
+    [InlineData(3, "3 záznamy")]
+    [InlineData(5, "5 záznamů")]
+    [InlineData(12, "12 záznamů")]
+    public void Entries(int count, string expected)
+    {
+        Assert.Equal(expected, CzechPlural.Entries(count));
+    }
 }

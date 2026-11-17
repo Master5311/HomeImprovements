@@ -195,6 +195,108 @@ h1:focus {
     }
 }
 
+/* Activities: icon bubble, ordering buttons, icon picker. */
+.hi-activity-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
+    border-radius: 50%;
+}
+
+.hi-activity-icon-large {
+    width: 52px;
+    height: 52px;
+}
+
+.hi-order-cell {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.hi-move-buttons {
+    display: inline-flex;
+    flex-direction: column;
+}
+
+.hi-truncate {
+    display: inline-block;
+    max-width: 24rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+
+.hi-small {
+    font-size: .8125rem;
+}
+
+.hi-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: .5rem;
+}
+
+.hi-icon-picker {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.hi-icon-preview {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.hi-icon-preview-label {
+    font-weight: 500;
+}
+
+.hi-icon-preview-hint {
+    font-size: .8125rem;
+}
+
+.hi-icon-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+    gap: .375rem;
+}
+
+.hi-icon-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    color: var(--mud-palette-text-secondary);
+    background: transparent;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.hi-icon-option:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.hi-icon-option:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.hi-icon-option.is-selected {
+    color: var(--mud-palette-primary-text);
+    background: var(--mud-palette-primary);
+    border-color: var(--mud-palette-primary);
+}
+
 /* Muted copy. (MudBlazor's "secondary" colour is the light blue, which is too faint for text.) */
 .hi-muted {
     color: var(--mud-palette-text-secondary);

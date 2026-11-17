@@ -1,0 +1,130 @@
+@using HomeImprovements.Web.Ui
+
+@inject ActivityService Activities
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6" Class="hi-dialog-title">
+            <MudIcon Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.AddCircle)" Color="Color.Primary" />
+            @(IsEdit ? "Upravit činnost" : "Nová činnost")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3">@_error</MudAlert>
+        }
+
+        <MudForm @ref="_form">
+            <MudTextField T="string" @bind-Value="_name" Label="Název" Variant="Variant.Outlined" Class="mb-3"
+                          Required="true" RequiredError="Zadejte název činnosti." MaxLength="@Activity.NameMaxLength"
+                          AutoFocus="true" />
+
+            <MudTextField T="string" @bind-Value="_description" Label="Popis (nepovinný)" Variant="Variant.Outlined" Class="mb-3"
+                          Lines="3" Sizing="InputSizing.Auto" MaxLength="@Activity.DescriptionMaxLength" />
+
+            <MudNumericField T="int" @bind-Value="_storyPoints" Label="Body (story points)" Variant="Variant.Outlined" Class="mb-3"
+                             Min="@Activity.MinStoryPoints" Max="@Activity.MaxStoryPoints"
+                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Star"
+                             HelperText="@(IsEdit
+                                 ? "Změna bodů se nepromítne do už zapsaných záznamů. Ty si ponechají původní hodnotu."
+                                 : $"Celé číslo od {Activity.MinStoryPoints} do {Activity.MaxStoryPoints}.")" />
+
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Ikona</MudText>
+            <IconPicker @bind-Value="_icon" />
+
+            <MudNumericField T="int?" @bind-Value="_sortOrder" Label="Pořadí" Variant="Variant.Outlined" Class="mt-4 mb-2"
+                             Min="0" Max="@ActivityService.MaxSortOrder"
+                             HelperText="Nižší číslo je v seznamu výš. Šipkami v seznamu činnost posunete snadněji." />
+
+            <MudSwitch T="bool" @bind-Value="_isActive" Color="Color.Primary" Label="Aktivní (nabízí se při zaznamenávání)" />
+        </MudForm>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_saving">Zrušit</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+                   StartIcon="@(_saving ? Icons.Material.Filled.HourglassTop : Icons.Material.Filled.Save)">
+            Uložit
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm? _form;
+    private string _name = string.Empty;
+    private string? _description;
+    private int _storyPoints = 1;
+    private string? _icon;
+    private int? _sortOrder;
+    private bool _isActive = true;
+    private bool _saving;
+    private string? _error;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The activity to edit, or null to create a new one.</summary>
+    [Parameter]
+    public ActivityListItem? Item { get; set; }
+
+    /// <summary>Order for a new activity: last in the list.</summary>
+    [Parameter]
+    public int SuggestedSortOrder { get; set; }
+
+    private bool IsEdit => Item is not null;
+
+    protected override void OnInitialized()
+    {
+        if (Item is null)
+        {
+            _icon = ActivityIcons.Fallback.Key;
+            _sortOrder = SuggestedSortOrder;
+            return;
+        }
+
+        _name = Item.Name;
+        _description = Item.Description;
+        _storyPoints = Item.StoryPoints;
+        _icon = Item.Icon;
+        _sortOrder = Item.SortOrder;
+        _isActive = Item.IsActive;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+        {
+            return; // the button stays enabled (a disabled button would drop keyboard focus), so guard here
+        }
+
+        _error = null;
+        await _form!.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var input = new ActivityInput(_name, _description, _storyPoints, _icon, _sortOrder, _isActive);
+            var saved = Item is null
+                ? await Activities.CreateAsync(input)
+                : await Activities.UpdateAsync(Item.Id, input);
+
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            _error = ex.Message; // Czech, written for the user
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

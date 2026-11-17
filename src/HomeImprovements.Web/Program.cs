@@ -49,7 +49,9 @@ builder.Services.TryAddScoped(sp => sp.GetRequiredService<IDbContextFactory<Appl
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<AdminGuard>();
 builder.Services.AddScoped<UserAdminService>();
+builder.Services.AddScoped<ActivityService>();
 
 builder.Services.AddHomeImprovementsIdentity();
 builder.Services.AddHomeImprovementsAuthorization();
