@@ -297,6 +297,11 @@ h1:focus {
     border-color: var(--mud-palette-primary);
 }
 
+/* Settings: a narrow column, a form does not need the whole width. */
+.hi-settings {
+    max-width: 40rem;
+}
+
 /* Muted copy. (MudBlazor's "secondary" colour is the light blue, which is too faint for text.) */
 .hi-muted {
     color: var(--mud-palette-text-secondary);

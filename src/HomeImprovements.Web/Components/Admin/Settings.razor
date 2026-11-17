@@ -1,7 +1,110 @@
 @page "/admin/nastaveni"
 
+@inject SettingsService SettingsApi
+@inject ISnackbar Snackbar
+
 <PageHeader Title="Nastavení" Icon="@Icons.Material.Filled.Settings" />
 
-<EmptyState Icon="@Icons.Material.Filled.Settings"
-            Title="Připravujeme"
-            Text="Tady nastavíte týdenní limit story pointů (Krok 07)." />
+@if (_settings is null)
+{
+    <div class="hi-loading"><MudProgressCircular Indeterminate="true" aria-label="Načítám" /></div>
+}
+else
+{
+    <div class="hi-settings">
+        <MudCard Class="mb-4">
+            <MudCardHeader>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6" Class="hi-dialog-title">
+                        <MudIcon Icon="@Icons.Material.Filled.Flag" Color="Color.Primary" />
+                        Týdenní limit
+                    </MudText>
+                </CardHeaderContent>
+            </MudCardHeader>
+
+            <MudCardContent>
+                @* No Min/Max on purpose: the field would silently change a typed 2000 into 1000.
+                   The rule below shows a Czech message instead, and the server checks the range again. *@
+                <MudForm @ref="_form">
+                    <MudNumericField T="int" @bind-Value="_limit" Label="Týdenní limit (SP)" Variant="Variant.Outlined"
+                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Star"
+                                     Validation="@((Func<int, string?>)LimitRule)"
+                                     HelperText="Počet story pointů, které by měl každý člen rodiny za týden splnit." />
+                </MudForm>
+
+                <MudText Typo="Typo.body2" Class="hi-muted mt-3">
+                    Limit platí pro všechny týdny, i pro minulé. Teď je nastaven na <strong>@_settings.WeeklyLimitStoryPoints SP</strong>.
+                </MudText>
+            </MudCardContent>
+
+            <MudCardActions Class="pa-4">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync"
+                           StartIcon="@(_saving ? Icons.Material.Filled.HourglassTop : Icons.Material.Filled.Save)">
+                    Uložit
+                </MudButton>
+            </MudCardActions>
+        </MudCard>
+
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.CalendarMonth">
+            Týden začíná v pondělí v 00:00 (časové pásmo @_settings.TimeZoneId).
+        </MudAlert>
+    </div>
+}
+
+@code {
+    private MudForm? _form;
+    private AppSettingsInfo? _settings;
+    private int _limit;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The server-side pre-render only shows the spinner. The data is loaded once the page is live.
+        if (RendererInfo.IsInteractive)
+        {
+            _settings = await SettingsApi.GetAsync();
+            _limit = _settings.WeeklyLimitStoryPoints;
+        }
+    }
+
+    private static string? LimitRule(int value) =>
+        value is >= AppSettings.MinWeeklyLimit and <= AppSettings.MaxWeeklyLimit
+            ? null
+            : $"Týdenní limit musí být celé číslo od {AppSettings.MinWeeklyLimit} do {AppSettings.MaxWeeklyLimit}.";
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+        {
+            return; // the button stays enabled (a disabled button would drop keyboard focus), so guard here
+        }
+
+        await _form!.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        if (_limit == _settings!.WeeklyLimitStoryPoints)
+        {
+            Snackbar.Add("Limit se nezměnil.", Severity.Info);
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            _settings = await SettingsApi.UpdateWeeklyLimitAsync(_limit);
+            _limit = _settings.WeeklyLimitStoryPoints;
+            Snackbar.Add($"Týdenní limit je nově {_settings.WeeklyLimitStoryPoints} SP.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}
