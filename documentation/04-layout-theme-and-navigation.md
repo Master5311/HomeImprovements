@@ -68,7 +68,7 @@ Define a `MudTheme` with a blue palette:
 
 ## Acceptance criteria
 - [x] The app uses the blue theme throughout.
-- [x] On a phone, the drawer is hidden and the bottom navigation is visible. *(Checked on rendered pages. The hamburger button that opens the drawer needs a live connection, so it still has to be tried in a real browser.)*
+- [x] On a phone, the drawer is hidden and the bottom navigation is visible. The hamburger button opens the menu, and tapping an entry closes it again. *(Checked in a real browser in Step 05, which also checked that the dark-mode choice survives a reload.)*
 - [x] On desktop, the drawer is permanently visible.
 - [x] Admin menu items are visible only to admins. A member who opens an admin URL lands on *Přístup odepřen*.
 - [x] Every menu item has an icon and a Czech label.
@@ -85,7 +85,7 @@ Define a `MudTheme` with a blue palette:
 
 **Contrast.** Light blue as a text colour is too faint on white, so muted text uses a neutral grey (`.hi-muted`) and not MudBlazor's "secondary" colour. Text on the secondary, warning and (dark) tertiary colours is dark. A test (`ThemeContrastTests`) checks every text and background pair of both palettes against WCAG AA (4.5:1).
 
-**Phones.** The bottom bar honours the notch and the home indicator (`viewport-fit=cover`). Notifications are lifted above the bar and the page content has room below it.
+**Phones.** The bottom bar honours the notch and the home indicator (`viewport-fit=cover`). Notifications (bottom centre) are lifted above the bar and the page content has room below it. After a menu entry is tapped on a phone the menu closes by itself (`MainLayout` listens to navigation and asks MudBlazor whether the screen is narrower than 960 px).
 
 **Icons.** `wwwroot/favicon.svg` (a house with a check mark) is the master. `favicon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `apple-touch-icon.png` were generated from the same shapes. The web manifest that uses them comes in Step 11.
 

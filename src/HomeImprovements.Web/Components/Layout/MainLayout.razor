@@ -1,9 +1,13 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
 
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Routing
 @using HomeImprovements.Web.Theme
 
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject IBrowserViewportService Viewport
 
 <MudThemeProvider @ref="_themeProvider" Theme="AppTheme.Theme" @bind-IsDarkMode="_isDarkMode" />
 <MudPopoverProvider />
@@ -91,6 +95,38 @@
     /// need interactivity (menu, theme switch) are left out there. Links and forms still work.
     /// </summary>
     private bool IsStatic => RendererInfo.Name == "Static";
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    /// <summary>
+    /// On a phone the menu is an overlay: it must close when a menu entry has been tapped. On desktop it is a
+    /// permanent sidebar and stays as it is. Below 960 px is MudBlazor's "md" breakpoint of the drawer.
+    /// </summary>
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (!_drawerOpen || IsStatic)
+        {
+            return;
+        }
+
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                if (await Viewport.IsMediaQueryMatchAsync("(max-width: 959.98px)"))
+                {
+                    _drawerOpen = false;
+                    StateHasChanged();
+                }
+            });
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or ObjectDisposedException)
+        {
+            // The connection is gone or the page is closing. Nothing to close.
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {

@@ -32,6 +32,12 @@ public sealed class IdentityTestHost : IDisposable
     /// <summary>A new scope, like one request or one Blazor circuit.</summary>
     public AsyncServiceScope CreateScope() => _root.CreateAsyncScope();
 
+    public IServiceScopeFactory ScopeFactory => _root.GetRequiredService<IServiceScopeFactory>();
+
+    /// <summary>The user admin service acting as the given user (as if that user were signed in).</summary>
+    public UserAdminService CreateUserAdminService(string actingUserId, bool cookieSaysAdmin = true) =>
+        new(ScopeFactory, new FakeCurrentUser(new CurrentUser(actingUserId, "Test", cookieSaysAdmin)), Time);
+
     public ILogger CreateLogger() => _root.GetRequiredService<ILoggerFactory>().CreateLogger("test");
 
     /// <summary>Creates a user directly (bypassing the seeder). Fails the test if Identity rejects it.</summary>
@@ -71,4 +77,13 @@ public sealed class IdentityTestHost : IDisposable
         _root.Dispose();
         _database.Dispose();
     }
+}
+
+/// <summary>A fixed signed-in user (or nobody).</summary>
+public sealed class FakeCurrentUser(CurrentUser? user) : ICurrentUserService
+{
+    public Task<CurrentUser?> GetAsync() => Task.FromResult(user);
+
+    public async Task<CurrentUser> GetRequiredAsync()
+        => await GetAsync() ?? throw new UnauthorizedAccessException();
 }

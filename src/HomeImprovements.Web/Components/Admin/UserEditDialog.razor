@@ -1,0 +1,128 @@
+@using System.ComponentModel.DataAnnotations
+
+@inject UserAdminService UserAdmin
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6" Class="hi-dialog-title">
+            <MudIcon Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.PersonAddAlt1)" Color="Color.Primary" />
+            @(IsEdit ? "Upravit uživatele" : "Nový uživatel")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3">@_error</MudAlert>
+        }
+
+        <MudForm @ref="_form">
+            <MudTextField T="string" @bind-Value="_displayName" Label="Jméno" Variant="Variant.Outlined" Class="mb-3"
+                          Required="true" RequiredError="Zadejte jméno." MaxLength="@ApplicationUser.DisplayNameMaxLength"
+                          AutoFocus="true" />
+
+            <MudTextField T="string" @bind-Value="_email" Label="E-mail (přihlašovací jméno)" Variant="Variant.Outlined" Class="mb-3"
+                          InputType="InputType.Email" Required="true" RequiredError="Zadejte e-mail."
+                          Validation="@((Func<string?, string?>)EmailRule)" />
+
+            @if (IsSelf && EmailChanged)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                    Po změně vlastního e-mailu se budete muset znovu přihlásit.
+                </MudAlert>
+            }
+
+            @if (!IsEdit)
+            {
+                <NewPasswordFields @bind-Password="_password" @bind-Confirm="_passwordConfirm" />
+            }
+
+            <MudSwitch T="bool" @bind-Value="_isAdmin" Color="Color.Primary" Label="Správce (administrátor)"
+                       Disabled="IsSelf" Class="mt-2" />
+            @if (IsSelf)
+            {
+                <MudText Typo="Typo.caption" Class="hi-muted">Nemůžete odebrat roli správce sami sobě.</MudText>
+            }
+        </MudForm>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_saving">Zrušit</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
+                   StartIcon="@Icons.Material.Filled.Save">
+            Uložit
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly EmailAddressAttribute EmailValidator = new();
+
+    /// <summary>A blank field is left to "Required", so it says "Zadejte e-mail." and not "...platný e-mail.".</summary>
+    private static string? EmailRule(string? value) =>
+        string.IsNullOrWhiteSpace(value) || EmailValidator.IsValid(value.Trim()) ? null : "Zadejte platný e-mail.";
+
+    private MudForm? _form;
+    private string _displayName = string.Empty;
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private string _passwordConfirm = string.Empty;
+    private bool _isAdmin;
+    private bool _saving;
+    private string? _error;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The user to edit, or null to create a new one.</summary>
+    [Parameter]
+    public UserListItem? User { get; set; }
+
+    /// <summary>True when the signed-in admin edits their own account.</summary>
+    [Parameter]
+    public bool IsSelf { get; set; }
+
+    private bool IsEdit => User is not null;
+
+    private bool EmailChanged => User is not null && !string.Equals(_email?.Trim(), User.Email, StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        if (User is not null)
+        {
+            _displayName = User.DisplayName;
+            _email = User.Email;
+            _isAdmin = User.IsAdmin;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        await _form!.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var saved = User is null
+                ? await UserAdmin.CreateUserAsync(new CreateUserRequest(_displayName, _email, _password, _isAdmin))
+                : await UserAdmin.UpdateUserAsync(new UpdateUserRequest(User.Id, _displayName, _email, _isAdmin));
+
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            _error = ex.Message; // Czech, written for the user
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

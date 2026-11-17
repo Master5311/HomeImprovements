@@ -25,6 +25,7 @@ public static class DialogServiceExtensions
         var options = new DialogOptions
         {
             CloseButton = false,
+            CloseOnEscapeKey = true,
             MaxWidth = MaxWidth.ExtraSmall,
             FullWidth = true,
         };

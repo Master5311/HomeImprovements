@@ -21,7 +21,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-builder.Services.AddMudServices();
+builder.Services.AddMudServices(config =>
+{
+    // Bottom centre keeps the page's action buttons uncovered (on phones app.css lifts it above the bottom bar).
+    config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomCenter;
+});
 builder.Services.AddTransient<MudLocalizer, CzechMudLocalizer>();
 builder.Services.AddLocalization();
 
@@ -45,6 +49,7 @@ builder.Services.TryAddScoped(sp => sp.GetRequiredService<IDbContextFactory<Appl
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<UserAdminService>();
 
 builder.Services.AddHomeImprovementsIdentity();
 builder.Services.AddHomeImprovementsAuthorization();

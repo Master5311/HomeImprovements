@@ -1,7 +1,269 @@
 @page "/admin/uzivatele"
 
-<PageHeader Title="Správa uživatelů" Icon="@Icons.Material.Filled.People" />
+@using System.Globalization
+@using HomeImprovements.Web.Ui
 
-<EmptyState Icon="@Icons.Material.Filled.People"
-            Title="Připravujeme"
-            Text="Tady budete přidávat členy rodiny a spravovat jejich účty (Krok 05)." />
+@inject UserAdminService UserAdmin
+@inject ICurrentUserService CurrentUser
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Správa uživatelů" Icon="@Icons.Material.Filled.People">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAddAlt1"
+                   OnClick="CreateAsync">
+            Nový uživatel
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3 mb-3 hi-toolbar">
+    <MudTextField T="string" @bind-Value="_search" Placeholder="Hledat podle jména nebo e-mailu" Variant="Variant.Outlined"
+                  Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                  Immediate="true" Clearable="true" Class="hi-toolbar-search" aria-label="Hledat uživatele" />
+    <MudSwitch T="bool" @bind-Value="_showInactive" Color="Color.Primary" Label="Zobrazit neaktivní" />
+</MudPaper>
+
+@if (_users is null)
+{
+    <div class="hi-loading"><MudProgressCircular Indeterminate="true" aria-label="Načítám" /></div>
+}
+else if (Visible.Count == 0)
+{
+    <EmptyState Icon="@Icons.Material.Filled.PersonSearch"
+                Title="Nikdo nenalezen"
+                Text="@(string.IsNullOrWhiteSpace(_search) ? "Žádní aktivní uživatelé. Zkuste zapnout „Zobrazit neaktivní“." : "Zkuste jiné hledání.")" />
+}
+else
+{
+    @* Desktop: a table. Phone: cards. Both are in the page; CSS shows one of them (see app.css). *@
+    <div class="hi-only-desktop">
+        <MudTable T="UserListItem" Items="Visible" Hover="true" Elevation="1">
+            <HeaderContent>
+                <MudTh>Uživatel</MudTh>
+                <MudTh>E-mail</MudTh>
+                <MudTh>Role</MudTh>
+                <MudTh>Stav</MudTh>
+                <MudTh>Poslední záznam</MudTh>
+                <MudTh Style="text-align:right">Akce</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Uživatel">
+                    <div class="hi-user-cell @(context.IsActive ? "" : "hi-inactive")">
+                        <UserAvatar UserId="@context.Id" DisplayName="@context.DisplayName" Size="Size.Medium" />
+                        <span>@context.DisplayName</span>
+                        @if (context.Id == _meId)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Vy</MudChip>
+                        }
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="E-mail">@context.Email</MudTd>
+                <MudTd DataLabel="Role">@RoleChip(context)</MudTd>
+                <MudTd DataLabel="Stav">@StatusChip(context)</MudTd>
+                <MudTd DataLabel="Poslední záznam">@LastEntry(context)</MudTd>
+                <MudTd DataLabel="Akce">@RowActions(context)</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </div>
+
+    <div class="hi-only-phone hi-card-list">
+        @foreach (var user in Visible)
+        {
+            <MudPaper Class="@($"pa-3 {(user.IsActive ? "" : "hi-inactive")}")" Elevation="1">
+                <div class="hi-user-card-head">
+                    <UserAvatar UserId="@user.Id" DisplayName="@user.DisplayName" Size="Size.Large" />
+                    <div class="hi-user-card-id">
+                        <div class="hi-user-card-name">
+                            <span>@user.DisplayName</span>
+                            @if (user.Id == _meId)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Vy</MudChip>
+                            }
+                        </div>
+                        <div class="hi-muted hi-user-card-email">@user.Email</div>
+                    </div>
+                </div>
+                <div class="hi-chips mt-2">
+                    @RoleChip(user)
+                    @StatusChip(user)
+                </div>
+                <div class="hi-muted hi-user-card-meta">Poslední záznam: @LastEntry(user)</div>
+                @RowActions(user)
+            </MudPaper>
+        }
+    </div>
+}
+
+@code {
+    private static readonly CompareInfo Compare = CultureInfo.GetCultureInfo("cs-CZ").CompareInfo;
+
+    private static readonly DialogOptions DialogOpts = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseButton = true,
+        CloseOnEscapeKey = true,
+    };
+
+    private IReadOnlyList<UserListItem>? _users;
+    private string? _meId;
+    private string? _search;
+    private bool _showInactive;
+
+    /// <summary>The users to show: the inactive ones only when asked for, and matching the search ("novak" finds "Novák").</summary>
+    private IReadOnlyList<UserListItem> Visible =>
+        _users is null
+            ? []
+            : [.. _users.Where(u => (_showInactive || u.IsActive) && Matches(u))];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _meId = (await CurrentUser.GetAsync())?.UserId;
+
+        // The server-side pre-render only shows the spinner. The data is loaded once the page is live.
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private bool Matches(UserListItem user)
+    {
+        if (string.IsNullOrWhiteSpace(_search))
+        {
+            return true;
+        }
+
+        const CompareOptions options = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+        var term = _search.Trim();
+        return Compare.IndexOf(user.DisplayName, term, options) >= 0
+            || Compare.IndexOf(user.Email, term, options) >= 0;
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _users = await UserAdmin.GetUsersAsync();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _users = [];
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        var dialog = await Dialogs.ShowAsync<UserEditDialog>("Nový uživatel", [], DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: UserListItem created })
+        {
+            Snackbar.Add($"Uživatel {created.DisplayName} byl vytvořen.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task EditAsync(UserListItem user)
+    {
+        var parameters = new DialogParameters<UserEditDialog>
+        {
+            { x => x.User, user },
+            { x => x.IsSelf, user.Id == _meId },
+        };
+
+        var dialog = await Dialogs.ShowAsync<UserEditDialog>("Upravit uživatele", parameters, DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: UserListItem updated })
+        {
+            Snackbar.Add($"Změny uživatele {updated.DisplayName} byly uloženy.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task ResetPasswordAsync(UserListItem user)
+    {
+        var parameters = new DialogParameters<ResetPasswordDialog> { { x => x.User, user } };
+
+        var dialog = await Dialogs.ShowAsync<ResetPasswordDialog>("Resetovat heslo", parameters, DialogOpts);
+        await dialog.Result; // the dialog reports its own success and errors
+    }
+
+    private async Task ToggleActiveAsync(UserListItem user)
+    {
+        if (user.IsActive)
+        {
+            var confirmed = await Dialogs.ConfirmAsync(
+                "Deaktivovat uživatele",
+                $"Opravdu deaktivovat uživatele {user.DisplayName}? Uživatel se nebude moci přihlásit, jeho historie zůstane zachována.",
+                "Deaktivovat",
+                danger: true);
+
+            if (!confirmed)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            await UserAdmin.SetActiveAsync(user.Id, !user.IsActive);
+            Snackbar.Add(
+                user.IsActive
+                    ? $"Uživatel {user.DisplayName} byl deaktivován."
+                    : $"Uživatel {user.DisplayName} byl aktivován.",
+                Severity.Success);
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+
+        await LoadAsync();
+    }
+
+    // ---- small pieces shared by the table and the cards ----
+
+    private static RenderFragment RoleChip(UserListItem user) => user.IsAdmin
+        ? @<MudChip T="string" Size="Size.Small" Color="Color.Primary" Icon="@Icons.Material.Filled.Shield">Admin</MudChip>
+        : @<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Person">Člen</MudChip>;
+
+    private static RenderFragment StatusChip(UserListItem user) => user.IsActive
+        ? @<MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.CheckCircle">Aktivní</MudChip>
+        : @<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Block">Neaktivní</MudChip>;
+
+    private static string LastEntry(UserListItem user) =>
+        user.LastCompletionUtc is { } last ? DateTimeDisplay.FormatDate(last) : "–";
+
+    private RenderFragment RowActions(UserListItem user) =>
+        @<div class="hi-row-actions">
+            <MudTooltip Text="Upravit">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => EditAsync(user)"
+                               aria-label="@($"Upravit uživatele {user.DisplayName}")" />
+            </MudTooltip>
+            <MudTooltip Text="Resetovat heslo">
+                <MudIconButton Icon="@Icons.Material.Filled.LockReset" OnClick="() => ResetPasswordAsync(user)"
+                               aria-label="@($"Resetovat heslo uživatele {user.DisplayName}")" />
+            </MudTooltip>
+            @if (user.IsActive)
+            {
+                var isSelf = user.Id == _meId;
+                <MudTooltip Text="@(isSelf ? "Sami sebe nemůžete deaktivovat" : "Deaktivovat")">
+                    <MudIconButton Icon="@Icons.Material.Filled.PersonOff" Color="Color.Error" Disabled="isSelf"
+                                   OnClick="() => ToggleActiveAsync(user)"
+                                   aria-label="@($"Deaktivovat uživatele {user.DisplayName}")" />
+                </MudTooltip>
+            }
+            else
+            {
+                <MudTooltip Text="Aktivovat">
+                    <MudIconButton Icon="@Icons.Material.Filled.PersonAdd" Color="Color.Success"
+                                   OnClick="() => ToggleActiveAsync(user)"
+                                   aria-label="@($"Aktivovat uživatele {user.DisplayName}")" />
+                </MudTooltip>
+            }
+        </div>;
+}

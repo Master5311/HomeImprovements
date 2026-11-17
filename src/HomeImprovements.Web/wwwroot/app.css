@@ -108,6 +108,93 @@ h1:focus {
     gap: .5rem;
 }
 
+/* Admin lists: a table on desktop, cards on phones. */
+.hi-only-phone {
+    display: none;
+}
+
+.hi-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1.5rem;
+}
+
+.hi-toolbar-search {
+    flex: 1 1 16rem;
+}
+
+.hi-loading {
+    display: flex;
+    justify-content: center;
+    padding: 3rem 0;
+}
+
+.hi-user-cell {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.hi-row-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .25rem;
+}
+
+.hi-inactive {
+    opacity: .7;
+}
+
+.hi-card-list {
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.hi-user-card-head {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.hi-user-card-id {
+    min-width: 0;
+}
+
+.hi-user-card-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .5rem;
+    font-weight: 500;
+}
+
+.hi-user-card-email {
+    overflow-wrap: anywhere;
+    font-size: .875rem;
+}
+
+.hi-user-card-meta {
+    margin-top: .5rem;
+    font-size: .875rem;
+}
+
+.hi-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+
+@media (max-width: 599.98px) {
+    .hi-only-desktop {
+        display: none;
+    }
+
+    .hi-only-phone {
+        display: flex;
+    }
+}
+
 /* Muted copy. (MudBlazor's "secondary" colour is the light blue, which is too faint for text.) */
 .hi-muted {
     color: var(--mud-palette-text-secondary);

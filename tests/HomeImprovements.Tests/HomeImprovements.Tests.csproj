@@ -17,6 +17,7 @@
     <Using Include="Xunit" />
     <Using Include="HomeImprovements.Web.Domain" />
     <Using Include="HomeImprovements.Web.Security" />
+    <Using Include="HomeImprovements.Web.Services" />
   </ItemGroup>
 
   <ItemGroup>

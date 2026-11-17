@@ -54,8 +54,31 @@ Business rules:
 - An admin users page with dialogs.
 
 ## Acceptance criteria
-- [ ] The admin can create a user, who can then sign in.
-- [ ] The admin can reset a user's password, and the user can sign in with the new one.
-- [ ] A deactivated user can't sign in, and their existing session ends within about a minute.
-- [ ] The last active admin can't be deactivated or demoted.
-- [ ] Non-admins get Access Denied at `/admin/uzivatele`.
+- [x] The admin can create a user, who can then sign in.
+- [x] The admin can reset a user's password, and the user can sign in with the new one.
+- [x] A deactivated user can't sign in, and their existing session ends within about a minute.
+- [x] The last active admin can't be deactivated or demoted.
+- [x] Non-admins get Access Denied at `/admin/uzivatele`.
+
+All of this was also checked end to end in a real browser (headless Edge, 25 steps): create with a generated password, duplicate e-mail, validation, search, rename, reset password, the member signing in, deactivation (with the member's open page being sent to the login page), reactivation, the phone layout and logout.
+
+## Implementation notes (where the result differs from the plan)
+
+- **Who may call.** Every service method checks, **against the database**, that the caller is an active admin. The "admin" claim in the cookie isn't trusted, so a demoted or deactivated admin with an old cookie can't do anything. Without a signed-in user the methods throw `UnauthorizedAccessException`. Rule violations throw `DomainException` with a Czech message that the UI shows as it is.
+- **The "last admin" rule.** Because the caller must be an active admin and can't demote or deactivate themselves, there is always at least one other active admin. The explicit check (`EnsureAnotherActiveAdminAsync`) stays as a second line of defence. The visible effect: the only admin can neither be deactivated nor demoted.
+- **One scope per call.** The service creates a fresh DI scope (and so a fresh `UserManager` and DbContext) for every operation. A Blazor circuit lives for a long time, and a long-lived DbContext would show stale data.
+- **Sessions end on every role or password change.** Promoting or demoting, resetting a password and (de)activating all update the security stamp, so the affected user's open sessions end within about a minute and the next sign-in has the right role. Changing your own e-mail does this too (the dialog warns about it).
+- **Password reset also unlocks.** An active user who was locked out by wrong passwords gets unlocked. A deactivated user stays locked.
+- **The e-mail address is the sign-in name**, so changing it changes both. Comparison ignores case. A taken address gives *E-mail „x“ už používá jiný uživatel.*
+- **Password handling in the UI.** The client checks only "required" and "the two fields match". The real policy is checked on the server, and its Czech message is shown in the dialog. *Vygenerovat heslo* creates 12 characters without easily confused ones (0/O, 1/l/I) and shows them. After a reset the dialog stays open and shows the password once, with a copy button. Focus moves to *Zavřít*.
+- **Creating a user** also offers *Vygenerovat heslo*, which the plan had only for the reset.
+- **List.** Czech alphabetical order (Č after C). The search ignores case and diacritics (*novakova* finds *Nováková*). The last-entry date is shown in the household's time zone. The data loads only once the page is live, so there is no second query during the server pre-render.
+- **Table and cards.** Both are in the page, and CSS shows the table from 600 px and the cards below.
+- **Dialogs close with Escape** (a keyboard accessibility fix that the browser test found). The same goes for the shared confirm dialog.
+
+### Found by the browser test and fixed in the app
+- Escape did not close dialogs.
+- After tapping a menu entry on a phone the menu stayed open over the page. It now closes below 960 px and stays as it is on desktop.
+- An empty e-mail field said "Zadejte platný e-mail." instead of "Zadejte e-mail."
+- Notifications appeared top right and covered the *Nový uživatel* button. They are now at the bottom centre (above the bottom bar on phones).
+- In the reset dialog, keyboard focus was lost when the focused button was replaced.
