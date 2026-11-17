@@ -1,0 +1,26 @@
+﻿@inherits LayoutComponentBase
+
+@* Minimal MudBlazor shell. The blue theme, drawer and navigation are built in Step 04. *@
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudIcon Icon="@Icons.Material.Filled.HomeRepairService" Class="mr-3" />
+        <MudText Typo="Typo.h6">Home improvements</MudText>
+    </MudAppBar>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Došlo k neočekávané chybě.
+    <a href="." class="reload">Načíst znovu</a>
+    <span class="dismiss">🗙</span>
+</div>
