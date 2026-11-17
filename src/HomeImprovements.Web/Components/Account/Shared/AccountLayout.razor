@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+
+@* Layout of the pages for signed-out users (login, lockout). These pages are static server-rendered,
+   so they use plain HTML styled in app.css instead of interactive MudBlazor inputs. *@
+<div class="hi-auth">
+    <div class="hi-auth-card">
+        <div class="hi-brand">
+            <MudIcon Icon="@Icons.Material.Filled.HomeRepairService" Class="hi-brand-icon" />
+            <span class="hi-brand-name">Home improvements</span>
+        </div>
+        @Body
+    </div>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Došlo k neočekávané chybě.
+    <a href="." class="reload">Načíst znovu</a>
+    <span class="dismiss">🗙</span>
+</div>

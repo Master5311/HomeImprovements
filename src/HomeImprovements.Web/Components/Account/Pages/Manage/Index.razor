@@ -2,40 +2,38 @@
 
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Identity
-@using HomeImprovements.Web.Data
 
 @inject UserManager<ApplicationUser> UserManager
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Profile</PageTitle>
+<PageTitle>Profil – Home improvements</PageTitle>
 
-<h3>Profile</h3>
 <StatusMessage />
 
-<div class="row">
-    <div class="col-xl-6">
-        <EditForm Model="Input" FormName="profile" OnValidSubmit="OnValidSubmitAsync" method="post">
-            <DataAnnotationsValidator />
-            <ValidationSummary class="text-danger" role="alert" />
-            <div class="form-floating mb-3">
-                <input type="text" value="@username" id="username" class="form-control" placeholder="Choose your username." disabled />
-                <label for="username" class="form-label">Username</label>
-            </div>
-            <div class="form-floating mb-3">
-                <InputText @bind-Value="Input.PhoneNumber" id="Input.PhoneNumber" class="form-control" placeholder="Enter your phone number" />
-                <label for="Input.PhoneNumber" class="form-label">Phone number</label>
-                <ValidationMessage For="() => Input.PhoneNumber" class="text-danger" />
-            </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Save</button>
-        </EditForm>
+<EditForm Model="Input" FormName="profile" OnValidSubmit="OnValidSubmitAsync" method="post">
+    <DataAnnotationsValidator />
+
+    <div class="hi-field">
+        <label for="email">E-mail (přihlašovací jméno)</label>
+        <input type="text" value="@email" id="email" class="hi-input" disabled />
     </div>
-</div>
+
+    <div class="hi-field">
+        <label for="Input.DisplayName">Zobrazované jméno</label>
+        <InputText @bind-Value="Input.DisplayName" id="Input.DisplayName" class="hi-input" autocomplete="name" aria-required="true" />
+        <ValidationMessage For="() => Input.DisplayName" class="hi-field-error" />
+    </div>
+
+    <button type="submit" class="hi-btn">
+        <MudIcon Icon="@Icons.Material.Filled.Save" />
+        Uložit
+    </button>
+</EditForm>
 
 @code {
     private ApplicationUser? user;
-    private string? username;
-    private string? phoneNumber;
+    private string? email;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -54,10 +52,8 @@
             return;
         }
 
-        username = await UserManager.GetUserNameAsync(user);
-        phoneNumber = await UserManager.GetPhoneNumberAsync(user);
-
-        Input.PhoneNumber ??= phoneNumber;
+        email = user.Email;
+        Input.DisplayName ??= user.DisplayName;
     }
 
     private async Task OnValidSubmitAsync()
@@ -68,24 +64,23 @@
             return;
         }
 
-        if (Input.PhoneNumber != phoneNumber)
+        user.DisplayName = Input.DisplayName!.Trim();
+        var result = await UserManager.UpdateAsync(user);
+        if (!result.Succeeded)
         {
-            var setPhoneResult = await UserManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
-            if (!setPhoneResult.Succeeded)
-            {
-                RedirectManager.RedirectToCurrentPageWithStatus("Error: Failed to set phone number.", HttpContext);
-                return;
-            }
+            RedirectManager.RedirectToCurrentPageWithStatus("Chyba: Profil se nepodařilo uložit.", HttpContext);
+            return;
         }
 
+        // Re-issue the cookie so the new display name shows up right away.
         await SignInManager.RefreshSignInAsync(user);
-        RedirectManager.RedirectToCurrentPageWithStatus("Your profile has been updated", HttpContext);
+        RedirectManager.RedirectToCurrentPageWithStatus("Profil byl uložen.", HttpContext);
     }
 
     private sealed class InputModel
     {
-        [Phone]
-        [Display(Name = "Phone number")]
-        public string? PhoneNumber { get; set; }
+        [Required(ErrorMessage = "Zadejte jméno.")]
+        [StringLength(ApplicationUser.DisplayNameMaxLength, ErrorMessage = "Jméno může mít nejvýše {1} znaků.")]
+        public string? DisplayName { get; set; }
     }
 }

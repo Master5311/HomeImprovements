@@ -1,7 +1,14 @@
 ﻿@page "/Account/InvalidUser"
+@layout AccountLayout
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 
-<PageTitle>Invalid user</PageTitle>
+<PageTitle>Neplatný uživatel – Home improvements</PageTitle>
 
-<h3>Invalid user</h3>
+<h1 class="hi-title hi-title-danger">Neplatný uživatel</h1>
 
 <StatusMessage />
+
+<a href="Account/Login" class="hi-btn hi-btn-link">
+    <MudIcon Icon="@Icons.Material.Filled.ArrowBack" />
+    Zpět na přihlášení
+</a>

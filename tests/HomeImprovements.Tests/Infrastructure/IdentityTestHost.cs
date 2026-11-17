@@ -1,0 +1,74 @@
+using HomeImprovements.Web.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+
+namespace HomeImprovements.Tests.Infrastructure;
+
+/// <summary>
+/// The application's real Identity configuration (password policy, sign-in manager, claims factory)
+/// running on an in-memory SQLite database.
+/// </summary>
+public sealed class IdentityTestHost : IDisposable
+{
+    private readonly SqliteTestDatabase _database = new();
+    private readonly ServiceProvider _root;
+
+    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 11, 17, 8, 0, 0, TimeSpan.Zero));
+
+    public IdentityTestHost()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<TimeProvider>(Time);
+        services.AddScoped(_ => _database.CreateContext());
+        services.AddHttpContextAccessor();
+        services.AddAuthentication().AddIdentityCookies();
+        services.AddHomeImprovementsIdentity();
+        _root = services.BuildServiceProvider();
+    }
+
+    /// <summary>A new scope, like one request or one Blazor circuit.</summary>
+    public AsyncServiceScope CreateScope() => _root.CreateAsyncScope();
+
+    public ILogger CreateLogger() => _root.GetRequiredService<ILoggerFactory>().CreateLogger("test");
+
+    /// <summary>Creates a user directly (bypassing the seeder). Fails the test if Identity rejects it.</summary>
+    public async Task<ApplicationUser> CreateUserAsync(
+        string email = "jana@home.local", string password = "heslo1234", bool isActive = true, string? role = null)
+    {
+        await using var scope = CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            DisplayName = "Jana",
+            IsActive = isActive,
+            CreatedAtUtc = Time.GetUtcNow().UtcDateTime,
+        };
+
+        var result = await users.CreateAsync(user, password);
+        Assert.True(result.Succeeded, string.Join(" ", result.Errors.Select(e => e.Description)));
+
+        if (role is not null)
+        {
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+            if (!await roles.RoleExistsAsync(role))
+            {
+                await roles.CreateAsync(new IdentityRole(role));
+            }
+
+            Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
+        }
+
+        return user;
+    }
+
+    public void Dispose()
+    {
+        _root.Dispose();
+        _database.Dispose();
+    }
+}

@@ -61,8 +61,31 @@ At startup:
 - Global authorisation.
 
 ## Acceptance criteria
-- [ ] Opening `/` while signed out redirects to `/Account/Login`.
-- [ ] `/Account/Register` returns 404.
-- [ ] The seeded admin can sign in. A non-admin user who opens `/admin/...` sees Access Denied.
-- [ ] An inactive user can't sign in.
-- [ ] Every text on the login and change-password pages is in Czech.
+- [x] Opening `/` while signed out redirects to `/Account/Login`.
+- [x] `/Account/Register` doesn't exist: a signed-in user gets 404. A signed-out visitor is redirected to the login page like for any other URL (see the note below).
+- [x] The seeded admin can sign in.
+- [ ] A non-admin user who opens `/admin/...` sees Access Denied. *The policy and the redirect exist; this can only be tried once the admin pages exist (Step 05).*
+- [x] An inactive user can't sign in, and an open session of a user who is deactivated ends within about a minute.
+- [x] Every text on the login and change-password pages is in Czech.
+
+## Implementation notes (where the result differs from the plan)
+
+- **Unknown URLs for signed-out visitors.** The global fallback policy also applies to URLs that match no page, so a signed-out visitor is sent to the login page for `/Account/Register` or `/anything`. After signing in they get the normal 404. This reveals nothing about which URLs exist, so it was kept.
+- **Pages kept:** `Login`, `Lockout`, `AccessDenied`, the technical `InvalidUser`, and under *Můj účet* the profile (display name, instead of the template's phone number) and the password change. Everything else from the template was deleted: registration, e-mail confirmation, password reset by e-mail, external logins, passkeys, two-factor authentication, personal data download.
+- **No Bootstrap.** The static pages use plain HTML styled in `wwwroot/app.css` (blue, mobile first, inputs at 16 px), so Bootstrap was removed completely. Interactive MudBlazor inputs can't be used in static server-rendered forms.
+- **"Zůstat přihlášen" is checked by default.** The cookie then lasts 30 days with a sliding expiry, which is what a family member's phone needs. Unchecking it gives a session cookie.
+- **Password policy:** at least 8 characters, one digit and one lowercase letter (lowercase is required by default and was kept).
+- **Logout** is a POST that requires an antiforgery token, enforced in the endpoint. A missing or invalid token gets 400 and the session is left alone. After logout the user lands on the login page.
+- **Inactive users** are refused by `ApplicationSignInManager` (both at sign-in and when the cookie is revalidated every minute) and by the Blazor circuit's revalidation (also every minute). `NotAllowed` is returned before the password is checked, so the login page tells anyone who knows the e-mail that the account is deactivated. That is acceptable for a family app.
+- **Access denied vs. login.** In `Routes.razor`, a signed-in user who isn't allowed is sent to *Přístup odepřen*. The template sent everyone to the login page, which would loop for a member opening an admin page.
+- **Display name claim.** The sign-in cookie carries the display name (`ApplicationUserClaimsPrincipalFactory`), so the app bar needs no database call. Changing the profile re-issues the cookie. If an admin renames someone, that person sees the new name after the next sign-in.
+- **`ICurrentUserService`** has `GetAsync()` (null when signed out) and `GetRequiredAsync()` (throws `UnauthorizedAccessException`), returning `CurrentUser(UserId, DisplayName, IsAdmin)`.
+- **Seeding** (`AdminSeeder`) runs on every start and is safe to repeat. It creates the role, and creates the admin only when nobody has the Admin role. If `Seed:AdminPassword` is missing it logs a warning and starts without an admin. An existing account with the configured e-mail is promoted instead of duplicated.
+
+### Setting the first admin password
+
+```powershell
+dotnet user-secrets set "Seed:AdminPassword" "<password>" --project src/HomeImprovements.Web
+```
+
+In production use the environment variable `Seed__AdminPassword`. The e-mail and display name come from `Seed:AdminEmail` and `Seed:AdminDisplayName` in `appsettings.json`.

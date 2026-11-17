@@ -1,7 +1,7 @@
 ﻿@if (!string.IsNullOrEmpty(DisplayMessage))
 {
-    var statusMessageClass = DisplayMessage.StartsWith("Error") ? "danger" : "success";
-    <div class="alert alert-@statusMessageClass" role="alert">
+    var statusClass = DisplayMessage.StartsWith("Chyba", StringComparison.Ordinal) ? "hi-alert-danger" : "hi-alert-success";
+    <div class="hi-alert @statusClass" role="alert">
         @DisplayMessage
     </div>
 }
@@ -9,6 +9,7 @@
 @code {
     private string? messageFromCookie;
 
+    /// <summary>Text to show. A message starting with "Chyba" is shown as an error, anything else as a success.</summary>
     [Parameter]
     public string? Message { get; set; }
 

@@ -1,9 +1,10 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeImprovements.Web.Data;
 
 /// <summary>
-/// Startup seeding. Step 02: starter activities. Step 03 adds the Admin role and the first admin.
+/// Startup seeding: starter activities, the Admin role and the first admin account.
 /// </summary>
 public static class DbSeeder
 {
@@ -58,6 +59,14 @@ public static class DbSeeder
             await db.Database.MigrateAsync();
         }
 
-        await SeedStarterActivitiesAsync(db, services.GetRequiredService<TimeProvider>());
+        var time = services.GetRequiredService<TimeProvider>();
+        await SeedStarterActivitiesAsync(db, time);
+
+        await AdminSeeder.SeedAsync(
+            services.GetRequiredService<UserManager<ApplicationUser>>(),
+            services.GetRequiredService<RoleManager<IdentityRole>>(),
+            app.Configuration,
+            time,
+            services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(AdminSeeder)));
     }
 }

@@ -1,17 +1,22 @@
 ﻿@inherits LayoutComponentBase
 @layout HomeImprovements.Web.Components.Layout.MainLayout
 
-<h1>Manage your account</h1>
+<div class="hi-manage">
+    <h1 class="hi-title">
+        <MudIcon Icon="@Icons.Material.Filled.ManageAccounts" />
+        Můj účet
+    </h1>
 
-<div>
-    <h2>Change your account settings</h2>
-    <hr />
-    <div class="row">
-        <div class="col-lg-3">
-            <ManageNavMenu />
-        </div>
-        <div class="col-lg-9">
-            @Body
-        </div>
+    <nav class="hi-tabs" aria-label="Nastavení účtu">
+        <NavLink href="Account/Manage" Match="NavLinkMatch.All">
+            <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" /> Profil
+        </NavLink>
+        <NavLink href="Account/Manage/ChangePassword">
+            <MudIcon Icon="@Icons.Material.Filled.LockReset" Size="Size.Small" /> Heslo
+        </NavLink>
+    </nav>
+
+    <div class="hi-card">
+        @Body
     </div>
 </div>

@@ -1,3 +1,15 @@
+:root {
+    --hi-primary: #1565C0;
+    --hi-primary-dark: #0D47A1;
+    --hi-primary-light: #42A5F5;
+    --hi-surface: #FFFFFF;
+    --hi-text: #1B2A3A;
+    --hi-muted: #5F7284;
+    --hi-border: #B0BEC5;
+    --hi-danger: #C62828;
+    --hi-success: #2E7D32;
+}
+
 html, body {
     font-family: 'Roboto', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
@@ -6,17 +18,221 @@ h1:focus {
     outline: none;
 }
 
-/* Validation styles for the static (non-MudBlazor) Identity forms. */
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+/* ---- Static (server-rendered) account pages: plain HTML in blue ---- */
+
+.hi-auth {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    box-sizing: border-box;
+    background: linear-gradient(160deg, var(--hi-primary-dark) 0%, var(--hi-primary) 55%, var(--hi-primary-light) 100%);
+}
+
+.hi-auth-card {
+    width: 100%;
+    max-width: 26rem;
+    padding: 1.75rem 1.5rem;
+    box-sizing: border-box;
+    background: var(--hi-surface);
+    color: var(--hi-text);
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(13, 71, 161, 0.35);
+}
+
+.hi-brand {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin-bottom: 1.25rem;
+    color: var(--hi-primary);
+}
+
+.hi-brand-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+}
+
+.hi-brand-name {
+    font-size: 1.35rem;
+    font-weight: 500;
+}
+
+.hi-title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0 0 1rem;
+    font-size: 1.4rem;
+    font-weight: 500;
+    color: var(--hi-text);
+}
+
+.hi-title-danger {
+    color: var(--hi-danger);
+}
+
+.hi-card {
+    padding: 1.25rem;
+    background: var(--hi-surface);
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    color: var(--hi-text);
+}
+
+.hi-notice {
+    max-width: 32rem;
+    margin: 1rem auto;
+}
+
+.hi-manage {
+    max-width: 32rem;
+    margin: 0 auto;
+}
+
+.hi-tabs {
+    display: flex;
+    gap: .25rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--hi-border);
+}
+
+.hi-tabs a {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 44px;
+    padding: 0 1rem;
+    color: var(--hi-muted);
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+}
+
+.hi-tabs a.active {
+    color: var(--hi-primary);
+    border-bottom-color: var(--hi-primary);
+    font-weight: 500;
+}
+
+.hi-field {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    margin-bottom: 1rem;
+}
+
+.hi-field label {
+    font-size: .875rem;
+    font-weight: 500;
+    color: var(--hi-muted);
+}
+
+.hi-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: .75rem .85rem;
+    font: inherit;
+    font-size: 1rem; /* at least 16px, so iOS doesn't zoom into the field */
+    color: var(--hi-text);
+    background: #fff;
+    border: 1px solid var(--hi-border);
+    border-radius: 8px;
+}
+
+.hi-input:focus {
+    outline: 2px solid var(--hi-primary-light);
+    border-color: var(--hi-primary);
+}
+
+.hi-input:disabled {
+    background: #ECEFF1;
+    color: var(--hi-muted);
+}
+
+.hi-check {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-height: 44px;
+    margin-bottom: .5rem;
+    cursor: pointer;
+}
+
+.hi-check input {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--hi-primary);
+}
+
+.hi-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 1.25rem;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 500;
+    color: #fff;
+    background: var(--hi-primary);
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.hi-btn:hover {
+    background: var(--hi-primary-dark);
+}
+
+.hi-btn:focus-visible {
+    outline: 3px solid var(--hi-primary-light);
+    outline-offset: 2px;
+}
+
+.hi-btn-link {
+    margin-top: .5rem;
+}
+
+.hi-hint {
+    margin: 1rem 0 0;
+    font-size: .8125rem;
+    color: var(--hi-muted);
+}
+
+.hi-field .hi-hint {
+    margin: 0;
+}
+
+.hi-alert {
+    margin-bottom: 1rem;
+    padding: .75rem 1rem;
+    border-radius: 8px;
+    font-size: .9375rem;
+}
+
+.hi-alert-danger {
+    background: #FDECEA;
+    color: #B71C1C;
+}
+
+.hi-alert-success {
+    background: #E8F5E9;
+    color: #1B5E20;
+}
+
+.hi-field-error,
+.validation-message {
+    font-size: .8125rem;
+    color: var(--hi-danger);
 }
 
 .invalid {
-    outline: 1px solid #e50000;
-}
-
-.validation-message {
-    color: #e50000;
+    outline: 1px solid var(--hi-danger);
 }
 
 .blazor-error-boundary {

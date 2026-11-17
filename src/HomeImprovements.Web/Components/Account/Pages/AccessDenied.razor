@@ -1,8 +1,16 @@
 ﻿@page "/Account/AccessDenied"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 
-<PageTitle>Access denied</PageTitle>
+<PageTitle>Přístup odepřen – Home improvements</PageTitle>
 
-<header>
-    <h1 class="text-danger">Access denied</h1>
-    <p class="text-danger">You do not have access to this resource.</p>
-</header>
+<div class="hi-card hi-notice">
+    <h1 class="hi-title hi-title-danger">
+        <MudIcon Icon="@Icons.Material.Filled.Block" />
+        Přístup odepřen
+    </h1>
+    <p>K této stránce nemáte oprávnění.</p>
+    <a href="" class="hi-btn hi-btn-link">
+        <MudIcon Icon="@Icons.Material.Filled.Dashboard" />
+        Zpět na přehled
+    </a>
+</div>

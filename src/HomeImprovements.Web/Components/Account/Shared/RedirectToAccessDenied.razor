@@ -1,0 +1,9 @@
+@inject NavigationManager NavigationManager
+
+@code {
+    // The access denied page is static server-rendered, so it needs a full page load.
+    protected override void OnInitialized()
+    {
+        NavigationManager.NavigateTo("Account/AccessDenied", forceLoad: true);
+    }
+}
