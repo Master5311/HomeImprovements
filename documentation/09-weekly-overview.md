@@ -7,6 +7,8 @@ in the current week** compared with the weekly limit.
 ## Tasks
 
 ### 9.1 Week calculation (`Services/WeekCalculator.cs`)
+> **Already done in Step 08**, including its unit tests (daylight saving weeks, ISO year boundary, half-open boundaries). This step only uses it. The year of the ISO week is called `IsoYear` in `WeekRange`.
+
 - Input: any instant (UTC) and the time zone (`Europe/Prague`).
 - Output: a `WeekRange` with `StartLocal` (Monday 00:00), `EndLocal` (next Monday 00:00), `StartUtc`, `EndUtc`, `IsoWeekNumber` and `Year`.
 - Use `TimeZoneInfo.FindSystemTimeZoneById("Europe/Prague")`. .NET 6+ supports IANA IDs on Windows through ICU.

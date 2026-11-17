@@ -28,8 +28,15 @@ h1:focus {
     text-decoration: none;
 }
 
+.hi-brand-link {
+    min-width: 0; /* lets the title shrink instead of pushing the buttons off a narrow screen */
+}
+
 .hi-brand-text {
+    min-width: 0;
+    overflow: hidden;
     font-weight: 500;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
@@ -295,6 +302,120 @@ h1:focus {
     color: var(--mud-palette-primary-text);
     background: var(--mud-palette-primary);
     border-color: var(--mud-palette-primary);
+}
+
+/* Record an activity. */
+.hi-record {
+    max-width: 40rem;
+}
+
+.hi-option {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+}
+
+.hi-option-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.hi-activity-icon-small {
+    width: 32px;
+    height: 32px;
+}
+
+.hi-day-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.hi-day-chip {
+    min-height: 44px;
+    padding: 0 1rem;
+    font: inherit;
+    font-size: .9375rem;
+    color: var(--mud-palette-text-primary);
+    background: transparent;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 22px;
+    cursor: pointer;
+}
+
+.hi-day-chip:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.hi-day-chip:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.hi-day-chip.is-selected {
+    color: var(--mud-palette-primary-text);
+    background: var(--mud-palette-primary);
+    border-color: var(--mud-palette-primary);
+    font-weight: 500;
+}
+
+.hi-week-progress {
+    margin: 1.25rem 0;
+}
+
+.hi-week-progress-text {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .375rem;
+}
+
+.hi-confirm {
+    min-height: 56px;
+}
+
+.hi-recent-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.hi-recent-item {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem 1rem;
+}
+
+.hi-recent-item + .hi-recent-item {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.hi-recent-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hi-recent-when {
+    font-size: .8125rem;
+    white-space: nowrap;
+}
+
+@media (max-width: 599.98px) {
+    /* Not enough room for everything in one line: the time goes under the name. */
+    .hi-recent-item {
+        flex-wrap: wrap;
+    }
+
+    .hi-recent-when {
+        flex-basis: 100%;
+        padding-left: calc(40px + .75rem);
+        margin-top: -.5rem;
+    }
 }
 
 /* Settings: a narrow column, a form does not need the whole width. */

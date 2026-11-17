@@ -1,7 +1,241 @@
 @page "/zaznam"
 
+@using HomeImprovements.Web.Ui
+
+@inject ActivityService ActivityApi
+@inject CompletionService CompletionApi
+@inject ISnackbar Snackbar
+@inject TimeProvider Time
+
 <PageHeader Title="Zaznamenat činnost" Icon="@Icons.Material.Filled.AddTask" />
 
-<EmptyState Icon="@Icons.Material.Filled.AddTask"
-            Title="Připravujeme"
-            Text="Tady vyberete hotovou činnost a potvrdíte ji (Krok 08)." />
+@if (_options is null || _context is null)
+{
+    <div class="hi-loading"><MudProgressCircular Indeterminate="true" aria-label="Načítám" /></div>
+}
+else if (_options.Count == 0)
+{
+    <EmptyState Icon="@Icons.Material.Filled.ListAlt"
+                Title="Zatím nejsou definovány žádné činnosti"
+                Text="Kontaktujte administrátora." />
+}
+else
+{
+    <div class="hi-record">
+        <MudPaper Class="pa-4 mb-4" Elevation="1">
+            @if (_options.Count > SearchThreshold)
+            {
+                @* A long list is easier to search than to scroll. *@
+                <MudAutocomplete @ref="_autocomplete" T="ActivityOption" Label="Činnost" Variant="Variant.Outlined" Class="mb-4"
+                                 Value="_selectedOption" ValueChanged="OnOptionPicked"
+                                 SearchFunc="SearchAsync" ToStringFunc="@(o => o?.Name ?? string.Empty)"
+                                 MaxItems="@_options.Count" Clearable="true" CoerceText="false" ResetValueOnEmptyText="true"
+                                 OpenOnFocus="true" Placeholder="Začněte psát název…">
+                    <ItemTemplate Context="option">@OptionRow(option)</ItemTemplate>
+                    <NoItemsTemplate>Nic nenalezeno</NoItemsTemplate>
+                </MudAutocomplete>
+            }
+            else
+            {
+                <MudSelect @ref="_select" T="int?" Label="Činnost" Variant="Variant.Outlined" Class="mb-4"
+                           @bind-Value="_activityId" ToStringFunc="@NameOf" Placeholder="Vyberte činnost"
+                           AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var option in _options)
+                    {
+                        <MudSelectItem T="int?" Value="@((int?)option.Id)">@OptionRow(option)</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            @if (_context.Days.Count > 1)
+            {
+                <MudText Typo="Typo.subtitle2" Class="mb-2">Kdy?</MudText>
+                <DayPicker Days="_context.Days" Today="_context.Today" @bind-Value="_day" />
+            }
+
+            <div class="hi-week-progress">
+                <div class="hi-week-progress-text">
+                    <span>Tento týden máš:</span>
+                    <strong>@_context.WeekPoints / @_context.WeeklyLimit SP</strong>
+                    @if (_context.WeekPoints >= _context.WeeklyLimit)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Color="Color.Success" Size="Size.Small" title="Limit splněn" />
+                    }
+                </div>
+                <MudProgressLinear Value="@Percent" Rounded="true" Size="Size.Medium"
+                                   Color="@(_context.WeekPoints >= _context.WeeklyLimit ? Color.Success : Color.Primary)"
+                                   aria-label="@($"Týdenní postup: {_context.WeekPoints} z {_context.WeeklyLimit} SP")" />
+            </div>
+
+            @* Disabled only while nothing is chosen. While saving it stays focusable (a disabled button drops
+               keyboard focus) and a second click is ignored in code. *@
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Class="hi-confirm"
+                       Disabled="@(_activityId is null)" OnClick="SaveAsync"
+                       StartIcon="@(_saving ? Icons.Material.Filled.HourglassTop : Icons.Material.Filled.CheckCircle)">
+                @(_saving ? "Ukládám…" : "Hotovo – potvrdit")
+            </MudButton>
+        </MudPaper>
+
+        <MudText Typo="Typo.h6" Class="mb-2">Naposledy zaznamenáno</MudText>
+        @if (_recent.Count == 0)
+        {
+            <MudText Class="hi-muted">Zatím jste nic nezaznamenali.</MudText>
+        }
+        else
+        {
+            <MudPaper Elevation="1">
+                <ul class="hi-recent-list">
+                    @foreach (var entry in _recent)
+                    {
+                        <li class="hi-recent-item">
+                            <span class="hi-activity-icon"><MudIcon Icon="@ActivityIcons.Get(entry.Icon).Svg" /></span>
+                            <span class="hi-recent-name">@entry.ActivityName</span>
+                            <StoryPointsChip Points="entry.StoryPoints" />
+                            <span class="hi-muted hi-recent-when">@DateTimeDisplay.FormatWhen(entry.CompletedAtUtc, Time.GetUtcNow(), _context.TimeZoneId)</span>
+                        </li>
+                    }
+                </ul>
+            </MudPaper>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>With more activities than this, the dropdown becomes a search box.</summary>
+    private const int SearchThreshold = 15;
+
+    private MudSelect<int?>? _select;
+    private MudAutocomplete<ActivityOption>? _autocomplete;
+    private IReadOnlyList<ActivityOption>? _options;
+    private RecordingContext? _context;
+    private IReadOnlyList<RecentCompletion> _recent = [];
+    private int? _activityId;
+    private ActivityOption? _selectedOption;
+    private DateOnly _day;
+    private bool _saving;
+    private bool _focusPicker;
+
+    private double Percent => _context is null || _context.WeeklyLimit <= 0
+        ? 0
+        : Math.Min(100.0, _context.WeekPoints * 100.0 / _context.WeeklyLimit);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The server-side pre-render only shows the spinner. The data is loaded once the page is live.
+        if (RendererInfo.IsInteractive)
+        {
+            await RefreshAsync(resetDay: true);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusPicker)
+        {
+            return;
+        }
+
+        // After a save the chosen activity is cleared and the confirm button turns inactive; put the focus
+        // on the picker so the next entry is a few keystrokes away.
+        _focusPicker = false;
+        if (_select is not null)
+        {
+            await _select.FocusAsync();
+        }
+        else if (_autocomplete is not null)
+        {
+            await _autocomplete.FocusAsync();
+        }
+    }
+
+    private async Task RefreshAsync(bool resetDay)
+    {
+        try
+        {
+            _options = await ActivityApi.GetActiveForSelectionAsync();
+            _context = await CompletionApi.GetRecordingContextAsync();
+            _recent = await CompletionApi.GetMyRecentAsync(5);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _options = [];
+            Snackbar.Add(ex.Message, Severity.Error);
+            return;
+        }
+
+        // The day list can change (midnight passed, a new week began). Never keep a day that is no longer offered.
+        if (resetDay || !_context.Days.Contains(_day))
+        {
+            _day = _context.Today;
+        }
+
+        // The admin may have deactivated the chosen activity in the meantime.
+        if (_activityId is { } id && _options.All(o => o.Id != id))
+        {
+            _activityId = null;
+            _selectedOption = null;
+        }
+    }
+
+    private string NameOf(int? id) => _options?.FirstOrDefault(o => o.Id == id)?.Name ?? string.Empty;
+
+    private void OnOptionPicked(ActivityOption? option)
+    {
+        _selectedOption = option;
+        _activityId = option?.Id;
+    }
+
+    private Task<IEnumerable<ActivityOption>> SearchAsync(string? text, CancellationToken ct)
+    {
+        // "vareni" finds "Vaření", with or without diacritics
+        return Task.FromResult(_options!.Where(o => TextSearch.Contains(o.Name, text)));
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving || _activityId is not { } activityId || _context is null)
+        {
+            return; // nothing chosen, or a save is already running (a double tap)
+        }
+
+        _saving = true;
+        try
+        {
+            var chosenDay = _day;
+            var result = await CompletionApi.RecordAsync(activityId, chosenDay == _context.Today ? null : chosenDay);
+
+            _activityId = null;
+            _selectedOption = null;
+            await RefreshAsync(resetDay: true);
+            _focusPicker = true;
+
+            var entry = result.Completion;
+            Snackbar.Add(
+                chosenDay == _context.Today
+                    ? $"Zaznamenáno: {entry.ActivityName} (+{entry.StoryPoints} SP)"
+                    : $"Zaznamenáno na {DateTimeDisplay.DayAfterNaPhrase(chosenDay)}: {entry.ActivityName} (+{entry.StoryPoints} SP)",
+                Severity.Success);
+
+            if (result.LimitReachedNow)
+            {
+                Snackbar.Add("Splněno! 🎉 Týdenní limit dosažen.", Severity.Success, config => config.VisibleStateDuration = 8000);
+            }
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            await RefreshAsync(resetDay: false);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private RenderFragment OptionRow(ActivityOption option) =>
+        @<div class="hi-option">
+            <span class="hi-activity-icon hi-activity-icon-small"><MudIcon Icon="@ActivityIcons.Get(option.Icon).Svg" Size="Size.Small" /></span>
+            <span class="hi-option-name">@option.Name</span>
+            <StoryPointsChip Points="option.StoryPoints" />
+        </div>;
+}

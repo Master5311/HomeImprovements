@@ -1,0 +1,40 @@
+@using HomeImprovements.Web.Ui
+
+@* "Kdy?" - one big button per day of this week, up to today. Real buttons with a spelled-out label for screen readers. *@
+<div class="hi-day-picker" role="group" aria-label="Kdy bylo hotovo">
+    @foreach (var day in Days)
+    {
+        var selected = day == Value;
+        <button type="button" class="hi-day-chip @(selected ? "is-selected" : "")"
+                aria-pressed="@(selected ? "true" : "false")" aria-label="@AriaLabel(day)"
+                @onclick="() => SelectAsync(day)">
+            @DateTimeDisplay.DayChipLabel(day, Today)
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DateOnly> Days { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public DateOnly Value { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly> ValueChanged { get; set; }
+
+    private string AriaLabel(DateOnly day)
+    {
+        var prefix = day == Today ? "Dnes, " : day == Today.AddDays(-1) ? "Včera, " : string.Empty;
+        return prefix + DateTimeDisplay.LongDay(day);
+    }
+
+    private async Task SelectAsync(DateOnly day)
+    {
+        Value = day;
+        await ValueChanged.InvokeAsync(day);
+    }
+}

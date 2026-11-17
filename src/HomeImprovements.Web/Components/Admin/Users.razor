@@ -1,6 +1,5 @@
 @page "/admin/uzivatele"
 
-@using System.Globalization
 @using HomeImprovements.Web.Ui
 
 @inject UserAdminService UserAdmin
@@ -96,8 +95,6 @@ else
 }
 
 @code {
-    private static readonly CompareInfo Compare = CultureInfo.GetCultureInfo("cs-CZ").CompareInfo;
-
     private static readonly DialogOptions DialogOpts = new()
     {
         MaxWidth = MaxWidth.Small,
@@ -130,15 +127,7 @@ else
 
     private bool Matches(UserListItem user)
     {
-        if (string.IsNullOrWhiteSpace(_search))
-        {
-            return true;
-        }
-
-        const CompareOptions options = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-        var term = _search.Trim();
-        return Compare.IndexOf(user.DisplayName, term, options) >= 0
-            || Compare.IndexOf(user.Email, term, options) >= 0;
+        return TextSearch.Contains(user.DisplayName, _search) || TextSearch.Contains(user.Email, _search);
     }
 
     private async Task LoadAsync()

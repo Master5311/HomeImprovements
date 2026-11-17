@@ -72,10 +72,31 @@ Layout (mobile first):
 - The record-activity page.
 
 ## Acceptance criteria
-- [ ] A user selects an activity, clicks the button, and a row appears in `ActivityCompletions` with the correct UserId, ActivityId, SP and a UTC timestamp.
-- [ ] The button is disabled when nothing is selected and while the save is running.
-- [ ] Inactive activities aren't listed. Posting an inactive activity ID is rejected on the server.
-- [ ] A user can log an activity for any day from Monday of the current week to today, and it counts in the current week.
-- [ ] The server rejects a future day or a day from a previous week, even when the service is called directly.
-- [ ] For a backdated entry, `CompletedAtUtc` falls on the chosen local day and `CreatedAtUtc` is the real recording time.
-- [ ] The page is easy to use with one hand on a 360 px wide phone.
+- [x] A user selects an activity, clicks the button, and a row appears in `ActivityCompletions` with the correct UserId, ActivityId, SP and a UTC timestamp.
+- [x] The button is disabled when nothing is selected. While the save is running it shows "Ukládám…" and ignores further clicks. *(It is deliberately not `disabled` then, see the notes.)*
+- [x] Inactive activities aren't listed. Posting an inactive activity ID is rejected on the server.
+- [x] A user can log an activity for any day from Monday of the current week to today, and it counts in the current week.
+- [x] The server rejects a future day or a day from a previous week, even when the service is called directly.
+- [x] For a backdated entry, `CompletedAtUtc` falls on the chosen local day and `CreatedAtUtc` is the real recording time. *(In the browser test the entry for Monday was stored as Monday 20:53 UTC, created Tuesday 20:53 UTC.)*
+- [x] The page is easy to use with one hand on a 360 px wide phone. *(Checked at 360 px and 320 px: nothing scrolls sideways, the confirm button is 56 px tall and above the bottom bar, the day buttons are at least 44 px tall.)*
+
+The page was also checked end to end in a real browser (headless Edge, 14 steps) as a member and as the admin.
+
+## Implementation notes (where the result differs from the plan)
+
+- **`WeekCalculator` was built here, not in Step 09.** The rule "Monday to today" needs it. It has the whole Step 09 interface (`GetWeek` for a moment, a date or an ISO year and week, `Previous`, `Next`) with tests for the daylight saving weeks (167 and 169 hours), the ISO year boundary (week 53 of 2026) and the exact half-open boundaries. The year is called `IsoYear`. Step 09 reuses it.
+- **The user is never a parameter.** The plan listed `RecordAsync(userId, ...)` but also said the id must not come from the client. The service takes the user from the signed-in session: `RecordAsync(activityId, day)`, `GetMyRecentAsync(count)`.
+- **`RecordAsync` returns more than the entry:** the new weekly total, the limit and whether this very entry reached the limit. The page uses it for the "Splněno!" message (shown once, when the limit is reached, not on every later entry).
+- **`GetRecordingContextAsync`** gives the page today, the choosable days (Monday up to today, in the household's time zone), the user's points this week, the limit and the time zone. "Today" is decided on the server, so a page left open over midnight can't offer a wrong day.
+- **Backdating.** A past day gets the *current time of day* on that day. A time that doesn't exist (the hour skipped when clocks go forward) moves forward an hour, one that happens twice means the first. Because a daylight saving change always falls on a Sunday and a past day is never a Sunday, this only matters for other time zones, but it is tested.
+- **Double submit, in two places.** The page ignores clicks while a save runs. The server also refuses the same activity for the same day by the same user within 10 seconds. A different day doesn't count, so one activity for Monday, Tuesday and Wednesday in a row works.
+- **The confirm button is not `disabled` while saving.** A disabled button loses keyboard focus (found in Step 06). It shows a spinner icon and "Ukládám…" and a second click is ignored in code. After a save, focus moves to the activity picker, so the next entry is quick.
+- **Dropdown or search.** Up to 15 activities a `MudSelect` with icon, name and SP chip. More than that, a `MudAutocomplete` that searches as you type.
+- **Search without diacritics.** The first version used the Czech collation, where ř, č, š and ž are letters of their own, so "vareni" did not find "Vaření". All searches now go through `TextSearch` (any case, with or without marks). **The same bug was fixed on the users page (Step 05).**
+- **No "Zpět" button yet.** Undoing an entry (the same-day rule, the undo icons in the list) is Step 10. Until then the snackbar has no "Zpět" action and the recent list no undo icon.
+- **Time formatting** is `DateTimeDisplay.FormatWhen` ("dnes 14:32", "včera 9:10", "po 16. 11. 9:10") and not an `IDateTimeDisplay` interface. The snackbar for a past day uses the right Czech ending ("na **středu** 18. 11.").
+- **Monday.** Only "Dnes" exists then, so the "Kdy?" row is hidden.
+
+### Found by the browser test and fixed
+- Search without diacritics did not work for ř, č, š, ž (see above), on this page and on the users page.
+- At 360 px the logout icon in the top bar was cut off (a Step 04 layout problem). The title now shrinks with an ellipsis, down to 320 px.

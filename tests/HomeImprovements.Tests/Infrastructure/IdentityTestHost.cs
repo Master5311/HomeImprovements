@@ -1,6 +1,7 @@
 using HomeImprovements.Web.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -16,7 +17,7 @@ public sealed class IdentityTestHost : IDisposable
     private readonly SqliteTestDatabase _database = new();
     private readonly ServiceProvider _root;
 
-    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 11, 17, 8, 0, 0, TimeSpan.Zero));
+    public MutableTimeProvider Time { get; } = new(new DateTimeOffset(2026, 11, 17, 8, 0, 0, TimeSpan.Zero));
 
     public IdentityTestHost()
     {
@@ -43,6 +44,40 @@ public sealed class IdentityTestHost : IDisposable
     {
         var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", cookieSaysAdmin);
         return new ActivityService(DbFactory, new AdminGuard(new FakeCurrentUser(user)), Time);
+    }
+
+    private readonly MemoryCache _settingsCache = new(new MemoryCacheOptions());
+
+    /// <summary>The completion service acting as the given user. Null means nobody is signed in.</summary>
+    public CompletionService CreateCompletionService(string? actingUserId)
+    {
+        var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", IsAdmin: false);
+        var guard = new AdminGuard(new FakeCurrentUser(user));
+        return new CompletionService(DbFactory, guard, new SettingsService(DbFactory, guard, _settingsCache), Time);
+    }
+
+    /// <summary>Creates an activity directly in the database. Returns its id.</summary>
+    public async Task<int> CreateActivityAsync(string name = "Vysávání", int storyPoints = 3, bool isActive = true, string? icon = "CleaningServices")
+    {
+        await using var db = DbFactory.CreateDbContext();
+        var activity = new Activity
+        {
+            Name = name, StoryPoints = storyPoints, IsActive = isActive, Icon = icon, CreatedAtUtc = Time.GetUtcNow().UtcDateTime,
+        };
+        db.Activities.Add(activity);
+        await db.SaveChangesAsync();
+        return activity.Id;
+    }
+
+    /// <summary>Changes the settings row directly (and forgets what the settings service had cached).</summary>
+    public async Task ConfigureAsync(int? weeklyLimit = null, string? timeZoneId = null)
+    {
+        await using var db = DbFactory.CreateDbContext();
+        var settings = await db.AppSettings.SingleAsync();
+        settings.WeeklyLimitStoryPoints = weeklyLimit ?? settings.WeeklyLimitStoryPoints;
+        settings.TimeZoneId = timeZoneId ?? settings.TimeZoneId;
+        await db.SaveChangesAsync();
+        _settingsCache.Clear();
     }
 
     /// <summary>The user admin service acting as the given user (as if that user were signed in).</summary>
@@ -85,9 +120,22 @@ public sealed class IdentityTestHost : IDisposable
 
     public void Dispose()
     {
+        _settingsCache.Dispose();
         _root.Dispose();
         _database.Dispose();
     }
+}
+
+/// <summary>A clock the tests can set to any moment, forwards or backwards (FakeTimeProvider only moves forward).</summary>
+public sealed class MutableTimeProvider(DateTimeOffset start) : TimeProvider
+{
+    private DateTimeOffset _now = start;
+
+    public override DateTimeOffset GetUtcNow() => _now;
+
+    public void SetUtcNow(DateTimeOffset value) => _now = value;
+
+    public void Advance(TimeSpan by) => _now += by;
 }
 
 public sealed class TestDbContextFactory(SqliteTestDatabase database) : IDbContextFactory<ApplicationDbContext>
