@@ -53,7 +53,15 @@ Test at these widths: 360 px (small Android), 390 px (iPhone), 768 px (tablet), 
 - Error handling and the security headers.
 
 ## Acceptance criteria
-- [ ] Every page passes a manual review at the five widths listed above.
-- [ ] The app can be added to a phone's home screen and opens in standalone mode with a blue status bar.
-- [ ] Losing the network shows the Czech reconnect dialog, and the app recovers afterwards.
-- [ ] A Lighthouse accessibility score of at least 90 on the overview and record pages.
+- [x] Every page passes a manual review at the five widths listed above.
+- [x] The app can be added to a phone's home screen and opens in standalone mode with a blue status bar.
+- [x] Losing the network shows the Czech reconnect dialog, and the app recovers afterwards.
+- [ ] A Lighthouse accessibility score of at least 90 on the overview and record pages. (Not measured yet: to be checked by hand in Edge or Chrome DevTools.)
+
+## Implementation notes
+- **Already in place from earlier steps**: tables become cards on phones, `aria-label`s on icon buttons, loading spinners, double-submit guards, `/Error` page, HTTPS redirection + HSTS (production), cookie `Secure`/`SameSite=Lax`, antiforgery, `viewport-fit=cover` and `theme-color`.
+- **New**: Czech reconnect dialog texts; `ErrorBoundary` in `MainLayout` ("Něco se pokazilo" + "Načíst znovu"); `manifest.webmanifest` (standalone, `#1565C0`, 192/512/maskable icons) plus Apple meta tags; security headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, CSP) in `Security/SecurityHeaders.cs`; login rate limiting (20 POSTs a minute per address, on top of the account lockout) in `Security/LoginRateLimiting.cs`; phone CSS: buttons and icon buttons at least 44 px, inputs at least 16 px, the number field's +/- spinners hidden on phones.
+- **CSP**: scripts only from the site itself; the inline import map of Blazor gets a per-request nonce (`<ImportMap nonce=…>`). Styles allow `'unsafe-inline'` because MudBlazor sets inline styles. Fonts come from Google Fonts (allowed explicitly).
+- **Deviation**: dialogs are not full screen on phones; they already fit the screen width at 360 px with comfortable margins.
+- **Not done**: Serilog rolling file (optional in the plan; console logging is enough for now, revisit in Step 13).
+- Verified in Edge at 360, 390, 768, 1366 and 1920 px: no horizontal scroll on all 8 pages, touch targets and font sizes on phones, no CSP violations in the browser console, the Czech reconnect dialog, the app works again after the connection was cut.

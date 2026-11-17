@@ -992,3 +992,30 @@ h1:focus {
         height: 40px;
     }
 }
+
+/* ---- Phones: comfortable touch targets (44 px) and no zoom-in on inputs (16 px) ---- */
+@media (max-width: 599.98px) {
+    .mud-icon-button,
+    .hi-recent-item .mud-icon-button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .mud-input-slot,
+    .mud-input > input.mud-input-root,
+    .mud-input > textarea.mud-input-root,
+    .mud-select-input {
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 599.98px) {
+    .mud-button-root:not(.mud-icon-button) {
+        min-height: 44px;
+    }
+
+    /* The +/- spin buttons are too small to tap; the number is typed (numeric keyboard). */
+    .mud-input-numeric-spin {
+        display: none !important;
+    }
+}

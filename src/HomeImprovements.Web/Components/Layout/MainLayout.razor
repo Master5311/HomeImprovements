@@ -63,7 +63,21 @@
 
     <MudMainContent Class="hi-main">
         <MudContainer MaxWidth="MaxWidth.Large" Class="pt-4 pb-4">
-            @Body
+            <ErrorBoundary @ref="_errorBoundary">
+                <ChildContent>
+                    @Body
+                </ChildContent>
+                <ErrorContent>
+                    <div class="hi-card hi-notice" role="alert">
+                        <h1 class="hi-title hi-title-danger">
+                            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" />
+                            Něco se pokazilo
+                        </h1>
+                        <p>Stránku se nepodařilo zobrazit. Zkuste ji prosím načíst znovu.</p>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Reload">Načíst znovu</MudButton>
+                    </div>
+                </ErrorContent>
+            </ErrorBoundary>
         </MudContainer>
     </MudMainContent>
 </MudLayout>
@@ -82,6 +96,7 @@
 @code {
     private const string ThemeStorageKey = "hi-theme";
 
+    private ErrorBoundary? _errorBoundary;
     private MudThemeProvider? _themeProvider;
     private CurrentUser? _user;
     private bool _drawerOpen = true;
@@ -97,6 +112,8 @@
     private bool IsStatic => RendererInfo.Name == "Static";
 
     protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    protected override void OnParametersSet() => _errorBoundary?.Recover();
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 
@@ -159,6 +176,8 @@
     }
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private void Reload() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
 
     private async Task ToggleDarkModeAsync()
     {

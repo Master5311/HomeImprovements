@@ -61,6 +61,7 @@ builder.Services.AddScoped<ActivityService>();
 
 builder.Services.AddHomeImprovementsIdentity();
 builder.Services.AddHomeImprovementsAuthorization();
+builder.Services.AddLoginRateLimiting();
 
 var app = builder.Build();
 
@@ -79,6 +80,7 @@ else
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+app.UseHomeImprovementsSecurityHeaders();
 
 app.UseRequestLocalization(options =>
 {
@@ -87,6 +89,7 @@ app.UseRequestLocalization(options =>
     options.AddSupportedUICultures(czechCulture.Name);
 });
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

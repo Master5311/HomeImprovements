@@ -11,10 +11,14 @@
     <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["HomeImprovements.Web.styles.css"]" />
-    <ImportMap />
+    <ImportMap nonce="@CspNonce" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="icon" type="image/png" sizes="48x48" href="favicon.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Home improvements" />
     <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 
@@ -33,6 +37,8 @@
 
     // The whole app is interactive (MudBlazor needs it), except the Identity
     // /Account pages, which must run as static server-rendered pages.
+    private string? CspNonce => HttpContext.Items[SecurityHeaders.NonceKey] as string;
+
     private IComponentRenderMode? PageRenderMode =>
         HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
 }
