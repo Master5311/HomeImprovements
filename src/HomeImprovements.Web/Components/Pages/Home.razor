@@ -1,39 +1,248 @@
-﻿@page "/"
+@page "/"
+@implements IDisposable
 
-@using Microsoft.AspNetCore.Components.Authorization
+@using HomeImprovements.Web.Ui
 
-<PageHeader Title="Přehled" Icon="@Icons.Material.Filled.Dashboard" />
+@inject OverviewService OverviewApi
+@inject SettingsService SettingsApi
+@inject ICurrentUserService CurrentUser
+@inject OverviewNotifier Notifier
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject TimeProvider Time
+@inject ILogger<Home> Logger
 
-@* Placeholder. The weekly progress of every member arrives in Step 09. *@
-<MudPaper Class="pa-4 mb-4">
-    <div class="hi-welcome">
-        @if (_user is not null)
-        {
-            <UserAvatar UserId="@_user.UserId" DisplayName="@_user.DisplayName" Size="Size.Large" />
-            <div>
-                <MudText Typo="Typo.h6">Vítejte, @_user.DisplayName</MudText>
-                <MudText Typo="Typo.body2" Class="hi-muted">@DateTime.Now.ToString("dddd d. MMMM yyyy")</MudText>
-            </div>
-        }
+<PageHeader Title="Přehled" Icon="@Icons.Material.Filled.Dashboard">
+    <Actions>
+        <MudButton Href="zaznam" Variant="Variant.Filled" Color="Color.Primary" Class="hi-only-desktop"
+                   StartIcon="@Icons.Material.Filled.AddTask">
+            Zaznamenat činnost
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_overview is null)
+{
+    <div class="hi-loading"><MudProgressCircular Indeterminate="true" aria-label="Načítám" /></div>
+}
+else
+{
+    var week = _overview.Week;
+
+    @* The buttons that would disable themselves when used (next week at the current week, "this week" at the current week)
+       use aria-disabled instead of disabled, so the keyboard focus is not lost. *@
+    <div class="hi-week-nav">
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" OnClick="GoPrevious"
+                       title="Předchozí týden" aria-label="Předchozí týden" />
+
+        <div class="hi-week-title" aria-live="polite">
+            <strong>@WeekTitle(week)</strong>
+            <span class="hi-muted">@DateTimeDisplay.FormatWeekRange(week)</span>
+        </div>
+
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" OnClick="GoNext"
+                       Class="@(IsCurrentWeek ? "hi-is-disabled" : "")" aria-disabled="@(IsCurrentWeek ? "true" : "false")"
+                       title="Další týden" aria-label="Další týden" />
+
+        @* On a phone only the icon is shown (the name stays for screen readers), to leave room for the dates. *@
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Today" OnClick="GoCurrent"
+                   Class="@("hi-this-week" + (IsCurrentWeek ? " hi-is-disabled" : ""))"
+                   aria-disabled="@(IsCurrentWeek ? "true" : "false")" aria-label="Tento týden">
+            <span class="hi-this-week-text">Tento týden</span>
+        </MudButton>
     </div>
-</MudPaper>
 
-<EmptyState Icon="@Icons.Material.Filled.BarChart"
-            Title="Týdenní přehled se připravuje"
-            Text="Brzy tu uvidíte, jak si každý z rodiny vede vůči týdennímu limitu.">
-    <MudButton Href="zaznam" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddTask" Class="mt-2">
-        Zaznamenat činnost
-    </MudButton>
-</EmptyState>
+    <div class="hi-summary">
+        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Flag" Variant="Variant.Outlined">Limit: @_overview.Limit SP / týden</MudChip>
+        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Groups" Variant="Variant.Outlined">Rodina celkem: @_overview.FamilyTotal SP</MudChip>
+        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.EmojiEvents" Variant="Variant.Outlined">
+            Splnili: @_overview.MembersDone z @_overview.Members.Count
+        </MudChip>
+    </div>
+
+    @if (_overview.Members.Count == 0)
+    {
+        <EmptyState Icon="@Icons.Material.Filled.Groups" Title="V tomto týdnu není co zobrazit" />
+    }
+    else
+    {
+        <div class="hi-members">
+            @foreach (var member in _overview.Members)
+            {
+                <MemberProgressCard @key="member.UserId" Member="member" Limit="_overview.Limit"
+                                    IsMe="@(member.UserId == _meId)" Expanded="@_expanded.Contains(member.UserId)"
+                                    OnToggle="() => Toggle(member.UserId)" />
+            }
+        </div>
+    }
+}
 
 @code {
-    private CurrentUser? _user;
+    // Read as text and parsed by hand: Blazor throws on a value like "abc" even for a number that is optional.
+    [SupplyParameterFromQuery(Name = "rok")]
+    public string? YearText { get; set; }
 
-    [CascadingParameter]
-    private Task<AuthenticationState>? AuthenticationState { get; set; }
+    [SupplyParameterFromQuery(Name = "tyden")]
+    public string? WeekText { get; set; }
+
+    private WeeklyOverview? _overview;
+    private WeekRange? _currentWeek;
+    private string? _timeZoneId;
+    private string? _meId;
+    private readonly HashSet<string> _expanded = [];
+    private bool _subscribed;
+
+    private bool IsCurrentWeek => _overview is not null && _currentWeek is not null && _overview.Week.StartDate == _currentWeek.StartDate;
+
+    protected override void OnInitialized()
+    {
+        // Static pre-render has no live connection, so there is nothing to subscribe to.
+        if (RendererInfo.IsInteractive)
+        {
+            Notifier.Changed += OnOverviewChanged;
+            _subscribed = true;
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
-        _user = AuthenticationState is null ? null : CurrentUser.FromPrincipal((await AuthenticationState).User);
+        // The server-side pre-render only shows the spinner. The data is loaded once the page is live.
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        _meId ??= (await CurrentUser.GetAsync())?.UserId;
+        _timeZoneId ??= (await SettingsApi.GetAsync()).TimeZoneId;
+        _currentWeek = WeekCalculator.GetWeek(Time.GetUtcNow(), _timeZoneId);
+
+        var selected = ResolveSelectedWeek(out var urlNeedsFixing);
+        if (urlNeedsFixing)
+        {
+            // A nonsense or future week in the address: show the current week instead, with a clean address.
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(WeekParameters(null)), replace: true);
+            return;
+        }
+
+        if (_overview is not null && _overview.Week.StartDate != selected.StartDate)
+        {
+            _expanded.Clear();
+        }
+
+        await LoadAsync(selected);
+    }
+
+    /// <summary>The week from the address (?rok=2026&amp;tyden=46), or the current week. A bad or future week is flagged.</summary>
+    private WeekRange ResolveSelectedWeek(out bool urlNeedsFixing)
+    {
+        urlNeedsFixing = false;
+
+        switch (WeekAddress.Read(YearText, WeekText, out var year, out var number))
+        {
+            case WeekAddressState.Absent:
+                return _currentWeek!;
+
+            case WeekAddressState.Valid:
+                try
+                {
+                    var requested = WeekCalculator.GetWeek(year, number, _timeZoneId!);
+                    if (requested.StartDate <= _currentWeek!.StartDate)
+                    {
+                        return requested;
+                    }
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    // not a real week (week 99, year 0): fall through
+                }
+
+                break;
+        }
+
+        urlNeedsFixing = true;
+        return _currentWeek!;
+    }
+
+    private async Task LoadAsync(WeekRange week)
+    {
+        try
+        {
+            _overview = await OverviewApi.GetWeeklyOverviewAsync(week);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    /// <summary>Somebody recorded something, or the limit or a member changed: reload what is on the screen.</summary>
+    private void OnOverviewChanged() => _ = InvokeAsync(async () =>
+    {
+        try
+        {
+            if (_overview is null)
+            {
+                return;
+            }
+
+            _currentWeek = WeekCalculator.GetWeek(Time.GetUtcNow(), _timeZoneId!);
+            await LoadAsync(_overview.Week);
+            StateHasChanged();
+        }
+        catch (ObjectDisposedException)
+        {
+            // the page was closed in the meantime
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The overview could not be refreshed.");
+        }
+    });
+
+    private void Toggle(string userId)
+    {
+        if (!_expanded.Remove(userId))
+        {
+            _expanded.Add(userId);
+        }
+    }
+
+    private void GoPrevious() => GoTo(WeekCalculator.Previous(_overview!.Week));
+
+    private void GoNext()
+    {
+        if (!IsCurrentWeek)
+        {
+            GoTo(WeekCalculator.Next(_overview!.Week));
+        }
+    }
+
+    private void GoCurrent()
+    {
+        if (!IsCurrentWeek)
+        {
+            GoTo(_currentWeek!);
+        }
+    }
+
+    /// <summary>The address carries the week (?rok=2026&amp;tyden=46) so it can be bookmarked. The current week is just "/".</summary>
+    private void GoTo(WeekRange week) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(WeekParameters(week.StartDate == _currentWeek!.StartDate ? null : week)));
+
+    private static Dictionary<string, object?> WeekParameters(WeekRange? week) => new()
+    {
+        ["rok"] = week?.IsoYear,
+        ["tyden"] = week?.IsoWeekNumber,
+    };
+
+    private string WeekTitle(WeekRange week) =>
+        week.IsoYear == _currentWeek!.IsoYear ? $"Týden {week.IsoWeekNumber}" : $"Týden {week.IsoWeekNumber} / {week.IsoYear}";
+
+    public void Dispose()
+    {
+        if (_subscribed)
+        {
+            Notifier.Changed -= OnOverviewChanged;
+        }
     }
 }

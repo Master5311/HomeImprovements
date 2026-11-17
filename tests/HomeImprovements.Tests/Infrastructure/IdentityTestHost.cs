@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace HomeImprovements.Tests.Infrastructure;
@@ -16,6 +17,9 @@ public sealed class IdentityTestHost : IDisposable
 {
     private readonly SqliteTestDatabase _database = new();
     private readonly ServiceProvider _root;
+
+    /// <summary>Shared by every service the host creates, so tests can see who was told about a change.</summary>
+    public OverviewNotifier Notifier { get; } = new(NullLogger<OverviewNotifier>.Instance);
 
     public MutableTimeProvider Time { get; } = new(new DateTimeOffset(2026, 11, 17, 8, 0, 0, TimeSpan.Zero));
 
@@ -53,7 +57,15 @@ public sealed class IdentityTestHost : IDisposable
     {
         var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", IsAdmin: false);
         var guard = new AdminGuard(new FakeCurrentUser(user));
-        return new CompletionService(DbFactory, guard, new SettingsService(DbFactory, guard, _settingsCache), Time);
+        return new CompletionService(DbFactory, guard, new SettingsService(DbFactory, guard, _settingsCache, Notifier), Time, Notifier);
+    }
+
+    /// <summary>The overview service acting as the given user. Null means nobody is signed in.</summary>
+    public OverviewService CreateOverviewService(string? actingUserId)
+    {
+        var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", IsAdmin: false);
+        var guard = new AdminGuard(new FakeCurrentUser(user));
+        return new OverviewService(DbFactory, guard, new SettingsService(DbFactory, guard, _settingsCache, Notifier), Time);
     }
 
     /// <summary>Creates an activity directly in the database. Returns its id.</summary>
@@ -82,13 +94,14 @@ public sealed class IdentityTestHost : IDisposable
 
     /// <summary>The user admin service acting as the given user (as if that user were signed in).</summary>
     public UserAdminService CreateUserAdminService(string actingUserId, bool cookieSaysAdmin = true) =>
-        new(ScopeFactory, new FakeCurrentUser(new CurrentUser(actingUserId, "Test", cookieSaysAdmin)), Time);
+        new(ScopeFactory, new FakeCurrentUser(new CurrentUser(actingUserId, "Test", cookieSaysAdmin)), Time, Notifier);
 
     public ILogger CreateLogger() => _root.GetRequiredService<ILoggerFactory>().CreateLogger("test");
 
     /// <summary>Creates a user directly (bypassing the seeder). Fails the test if Identity rejects it.</summary>
     public async Task<ApplicationUser> CreateUserAsync(
-        string email = "jana@home.local", string password = "heslo1234", bool isActive = true, string? role = null)
+        string email = "jana@home.local", string password = "heslo1234", bool isActive = true, string? role = null,
+        string displayName = "Jana", DateTime? createdAtUtc = null)
     {
         await using var scope = CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -96,9 +109,9 @@ public sealed class IdentityTestHost : IDisposable
         {
             UserName = email,
             Email = email,
-            DisplayName = "Jana",
+            DisplayName = displayName,
             IsActive = isActive,
-            CreatedAtUtc = Time.GetUtcNow().UtcDateTime,
+            CreatedAtUtc = createdAtUtc ?? Time.GetUtcNow().UtcDateTime,
         };
 
         var result = await users.CreateAsync(user, password);

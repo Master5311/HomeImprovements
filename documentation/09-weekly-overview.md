@@ -69,8 +69,22 @@ WeeklyOverview
 - The overview page with week navigation.
 
 ## Acceptance criteria
-- [ ] Every active user appears, including those with 0 SP.
-- [ ] Totals equal the sum of `StoryPoints` of entries in `[Monday 00:00, next Monday 00:00)` Prague time.
-- [ ] An entry recorded on Sunday at 23:59 local time counts in that week, and one at Monday 00:00 counts in the next.
-- [ ] The limit shown equals the admin setting.
-- [ ] The layout is readable on a 360 px phone and uses the space well on desktop.
+- [x] Every active user appears, including those with 0 SP.
+- [x] Totals equal the sum of `StoryPoints` of entries in `[Monday 00:00, next Monday 00:00)` Prague time.
+- [x] An entry recorded on Sunday at 23:59 local time counts in that week, and one at Monday 00:00 counts in the next. *(Checked with entries at exactly 22:59:59 UTC and 23:00:00 UTC, in unit tests and in the browser.)*
+- [x] The limit shown equals the admin setting. *(It also follows a change by the admin at once, on the open page.)*
+- [x] The layout is readable on a 360 px phone and uses the space well on desktop. *(Two columns on desktop, one column on a phone.)*
+
+Also checked end to end in a real browser (headless Edge, 24 steps, with several people at once): the current and the previous week, boundary entries, bookmarked and broken addresses, the live updates, and the phone layout.
+
+## Implementation notes (where the result differs from the plan)
+
+- **Who is listed.** In the *current* week every active member is listed (also with 0 SP) and a deactivated member never. In a *finished* week an active member is listed if they existed by then (account created before the week ended) or have entries, and a deactivated member is listed if they have entries. So a member who joined this week doesn't appear with a pointless "0 SP" in earlier weeks, and nobody's points ever disappear. The family total is the sum of the members that are shown.
+- **Percentages are rounded down**, so a member never reads 100 % before reaching the limit (199 of 200 is 99 %). The statuses are decided with exact whole-number arithmetic (75 % is `points × 4 ≥ limit × 3`), not from the rounded value.
+- **The live update (9.4) was built**, although it was optional. `OverviewNotifier` is a small singleton event. Recording an entry, changing the limit, and creating, renaming or (de)activating a member tell it, and every open overview reloads by itself. A card that was opened stays open. A page that was just closed can't break whoever saved. **Step 10 must call it too** (undo, admin edits).
+- **No donut chart.** It was optional. The cards in two columns on a desktop already use the space, and a chart would need its own colours and labels for accessibility.
+- **The address is read as text.** Blazor throws on `?tyden=abc` even for an optional number, which crashed the page (found by the browser test). `?rok=…&tyden=…` is now parsed by hand (`WeekAddress`). Anything that is not a real, current or past week, such as `tyden=99`, `rok=0` or a future week, shows the current week and replaces the address with a clean `/`.
+- **"Další týden" and "Tento týden" use `aria-disabled`, not `disabled`,** at the current week, so the keyboard focus isn't lost when the click itself turns them off. They look off and do nothing. On a phone "Tento týden" is only an icon (its name stays for screen readers).
+- **Status is never only a colour:** a text ("Splněno", "zbývá 5 SP") with an icon goes with the bar colour (green, amber, blue, grey).
+- **The week title** is "Týden 47", with the ISO year added when it isn't the current one ("Týden 46 / 2025"). The dates are "16. 11. – 22. 11. 2026", or with both years across New Year.
+- **The admin appears as a member too.** Every active account is a family member for the overview. If the admin account is a technical one that doesn't take part, it would show with 0 SP. See the open question in the overview.

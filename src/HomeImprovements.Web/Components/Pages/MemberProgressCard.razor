@@ -1,0 +1,114 @@
+@using HomeImprovements.Web.Ui
+
+@* One member's week: avatar, name, a progress bar against the limit, a status that does not rely on colour alone,
+   and a breakdown by activity that opens on a tap. *@
+<MudPaper Class="@CardClass" Elevation="1" @onclick="OnToggle">
+    <div class="hi-member-row">
+        <UserAvatar UserId="@Member.UserId" DisplayName="@Member.DisplayName" Size="Size.Medium" />
+
+        <div class="hi-member-main">
+            <div class="hi-member-name">
+                <span>@Member.DisplayName</span>
+                @if (IsMe)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">Ty</MudChip>
+                }
+                @if (!Member.IsActive)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Block">Neaktivní</MudChip>
+                }
+            </div>
+            <div class="hi-member-points">
+                <strong>@Member.Points / @Limit SP</strong>
+                @if (Member.Percent > 100)
+                {
+                    <span class="hi-muted"> (@Member.Percent %)</span>
+                }
+            </div>
+        </div>
+
+        @StatusChip
+    </div>
+
+    <MudProgressLinear Value="@Math.Min(100, Member.Percent)" Rounded="true" Size="Size.Large" Color="@BarColor"
+                       aria-label="@($"{Member.DisplayName}: {Member.Points} z {Limit} SP")" />
+
+    <div class="hi-member-meta">
+        @if (Member.CompletionCount == 0)
+        {
+            <span class="hi-muted">Zatím nic nezaznamenáno</span>
+        }
+        else
+        {
+            <button type="button" class="hi-member-toggle" aria-expanded="@(Expanded ? "true" : "false")"
+                    aria-controls="@DetailId" @onclick="OnToggle" @onclick:stopPropagation="true">
+                <MudIcon Icon="@(Expanded ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
+                @(Expanded ? "Skrýt podrobnosti" : $"Podrobnosti ({CzechPlural.Entries(Member.CompletionCount)})")
+            </button>
+        }
+    </div>
+
+    @if (Expanded && Member.CompletionCount > 0)
+    {
+        <ul id="@DetailId" class="hi-breakdown">
+            @foreach (var share in Member.Activities)
+            {
+                <li>
+                    <span class="hi-activity-icon hi-activity-icon-small"><MudIcon Icon="@ActivityIcons.Get(share.Icon).Svg" Size="Size.Small" /></span>
+                    <span class="hi-option-name">@share.ActivityName</span>
+                    <span class="hi-breakdown-count">×@share.Count</span>
+                    <StoryPointsChip Points="share.Points" />
+                </li>
+            }
+        </ul>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired]
+    public MemberProgress Member { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public int Limit { get; set; }
+
+    /// <summary>The signed-in user's own card: marked "Ty" and framed in blue.</summary>
+    [Parameter]
+    public bool IsMe { get; set; }
+
+    [Parameter]
+    public bool Expanded { get; set; }
+
+    [Parameter]
+    public EventCallback OnToggle { get; set; }
+
+    private string DetailId => $"detail-{Member.UserId}";
+
+    private string CardClass => string.Join(' ', new[]
+    {
+        "hi-member",
+        IsMe ? "hi-member-me" : null,
+        Member.IsActive ? null : "hi-inactive",
+        Member.CompletionCount > 0 ? "hi-member-clickable" : null,
+    }.Where(c => c is not null));
+
+    private Color BarColor => Member.Status switch
+    {
+        ProgressStatus.Done => Color.Success,
+        ProgressStatus.AlmostDone => Color.Warning,
+        ProgressStatus.InProgress => Color.Primary,
+        _ => Color.Default,
+    };
+
+    /// <summary>"Splněno" with a trophy, otherwise how much is left. Text and icon say it too, not only the colour.</summary>
+    private RenderFragment StatusChip => Member.Status switch
+    {
+        ProgressStatus.Done =>
+            @<MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.EmojiEvents">Splněno</MudChip>,
+        ProgressStatus.AlmostDone =>
+            @<MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.TrendingUp">zbývá @Member.Remaining SP</MudChip>,
+        ProgressStatus.InProgress =>
+            @<MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Timelapse">zbývá @Member.Remaining SP</MudChip>,
+        _ =>
+            @<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.HourglassEmpty">zbývá @Member.Remaining SP</MudChip>,
+    };
+}

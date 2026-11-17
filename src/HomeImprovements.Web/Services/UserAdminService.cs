@@ -27,7 +27,8 @@ public sealed record UpdateUserRequest(string Id, string DisplayName, string Ema
 public sealed class UserAdminService(
     IServiceScopeFactory scopeFactory,
     ICurrentUserService currentUser,
-    TimeProvider time)
+    TimeProvider time,
+    OverviewNotifier notifier)
 {
     private static readonly EmailAddressAttribute EmailValidator = new();
 
@@ -93,6 +94,7 @@ public sealed class UserAdminService(
             }
         }
 
+        notifier.NotifyChanged(); // a new member appears in the overview
         return ToItem(user, request.IsAdmin, lastCompletionUtc: null);
     }
 
@@ -138,6 +140,7 @@ public sealed class UserAdminService(
             Check(await users.UpdateSecurityStampAsync(target));
         }
 
+        notifier.NotifyChanged(); // the overview shows the display name
         return ToItem(target, request.IsAdmin, lastCompletionUtc: await LastCompletionAsync(scope, target.Id));
     }
 
@@ -202,6 +205,8 @@ public sealed class UserAdminService(
 
         // Ends open sessions (they are revalidated about once a minute).
         Check(await users.UpdateSecurityStampAsync(target));
+
+        notifier.NotifyChanged(); // a deactivated member leaves the overview, an activated one returns
     }
 
     // ---- helpers ----

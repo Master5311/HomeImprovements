@@ -59,7 +59,7 @@ public class UserAdminServiceTests : IDisposable
     [Fact]
     public async Task SignedOut_IsNotAllowed()
     {
-        var service = new UserAdminService(_host.ScopeFactory, new FakeCurrentUser(null), _host.Time);
+        var service = new UserAdminService(_host.ScopeFactory, new FakeCurrentUser(null), _host.Time, _host.Notifier);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetUsersAsync());
     }

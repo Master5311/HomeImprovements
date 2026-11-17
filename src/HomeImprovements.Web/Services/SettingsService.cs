@@ -15,7 +15,8 @@ public sealed record AppSettingsInfo(int WeeklyLimitStoryPoints, string TimeZone
 public sealed class SettingsService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     AdminGuard guard,
-    IMemoryCache cache)
+    IMemoryCache cache,
+    OverviewNotifier notifier)
 {
     private const string CacheKey = "app-settings";
 
@@ -54,6 +55,7 @@ public sealed class SettingsService(
         await db.SaveChangesAsync(ct);
 
         cache.Remove(CacheKey);
+        notifier.NotifyChanged(); // the overview shows the limit
         return ToInfo(settings);
     }
 

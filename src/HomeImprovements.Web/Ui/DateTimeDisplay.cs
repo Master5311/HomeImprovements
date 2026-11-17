@@ -45,6 +45,17 @@ public static class DateTimeDisplay
     /// <summary>For a sentence like "Zaznamenáno na středu 18. 11.": the day with the right Czech ending.</summary>
     public static string DayAfterNaPhrase(DateOnly day) => $"{DayAfterNa[(int)day.DayOfWeek]} {day.Day}. {day.Month}.";
 
+    /// <summary>"16. 11. – 22. 11. 2026". Both years are shown when the week spans New Year: "29. 12. 2025 – 4. 1. 2026".</summary>
+    public static string FormatWeekRange(Services.WeekRange week)
+    {
+        var start = week.StartDate;
+        var end = week.EndDate;
+
+        return start.Year == end.Year
+            ? $"{start.Day}. {start.Month}. – {end.Day}. {end.Month}. {end.Year}"
+            : $"{start.Day}. {start.Month}. {start.Year} – {end.Day}. {end.Month}. {end.Year}";
+    }
+
     /// <summary>"dnes 14:32", "včera 09:10", otherwise "po 17. 11. 14:32".</summary>
     public static string FormatWhen(DateTime completedUtc, DateTimeOffset now, string timeZoneId = AppSettings.DefaultTimeZoneId)
     {

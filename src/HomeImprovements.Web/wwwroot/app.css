@@ -304,6 +304,143 @@ h1:focus {
     border-color: var(--mud-palette-primary);
 }
 
+/* Overview. */
+.hi-week-nav {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .75rem;
+}
+
+.hi-week-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+/* Looks off, but stays focusable: a disabled button would lose the keyboard focus when its own click turns it off. */
+.hi-is-disabled {
+    opacity: .38;
+    cursor: default;
+}
+
+.hi-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: 1rem;
+}
+
+.hi-members {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: .75rem;
+    align-items: start;
+}
+
+.hi-member {
+    padding: .875rem 1rem;
+    border: 2px solid transparent;
+}
+
+.hi-member-clickable {
+    cursor: pointer;
+}
+
+.hi-member-me {
+    border-color: var(--mud-palette-primary);
+}
+
+.hi-member-row {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: .625rem;
+}
+
+.hi-member-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.hi-member-name {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .5rem;
+    font-weight: 500;
+}
+
+.hi-member-points {
+    font-size: .9375rem;
+}
+
+.hi-member-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    margin-top: .25rem;
+    font-size: .875rem;
+}
+
+.hi-member-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    min-height: 44px;
+    padding: 0 .25rem;
+    font: inherit;
+    color: var(--mud-palette-primary);
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.hi-member-toggle:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+}
+
+.hi-breakdown {
+    margin: .25rem 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.hi-breakdown li {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem 0;
+}
+
+.hi-breakdown-count {
+    white-space: nowrap;
+    color: var(--mud-palette-text-secondary);
+}
+
+@media (max-width: 599.98px) {
+    .hi-this-week-text {
+        display: none;
+    }
+
+    /* Icon only: the button keeps a comfortable touch size without the text. */
+    .hi-this-week {
+        min-width: 48px;
+        min-height: 48px;
+        padding: 0;
+    }
+
+    .hi-this-week .mud-button-icon-start {
+        margin: 0;
+    }
+}
+
 /* Record an activity. */
 .hi-record {
     max-width: 40rem;

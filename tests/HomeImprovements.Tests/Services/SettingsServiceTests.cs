@@ -22,7 +22,7 @@ public class SettingsServiceTests : IDisposable
     private SettingsService ServiceActingAs(string? userId, bool cookieSaysAdmin = true)
     {
         var user = userId is null ? null : new CurrentUser(userId, "Test", cookieSaysAdmin);
-        return new SettingsService(_host.DbFactory, new AdminGuard(new FakeCurrentUser(user)), _cache);
+        return new SettingsService(_host.DbFactory, new AdminGuard(new FakeCurrentUser(user)), _cache, _host.Notifier);
     }
 
     private async Task<SettingsService> AdminServiceAsync()

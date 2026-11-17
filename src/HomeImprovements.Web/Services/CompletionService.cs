@@ -43,7 +43,8 @@ public sealed class CompletionService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     AdminGuard guard,
     SettingsService settings,
-    TimeProvider time)
+    TimeProvider time,
+    OverviewNotifier notifier)
 {
     /// <summary>The same entry saved again within this many seconds is taken for an accidental double submit.</summary>
     public const int DoubleSubmitSeconds = 10;
@@ -110,6 +111,7 @@ public sealed class CompletionService(
         };
         db.ActivityCompletions.Add(completion);
         await db.SaveChangesAsync(ct);
+        notifier.NotifyChanged(); // open overview pages update by themselves
 
         var pointsAfter = pointsBefore + activity.StoryPoints;
         return new RecordResult(

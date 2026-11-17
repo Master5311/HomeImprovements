@@ -163,6 +163,7 @@ Each step produces a working, runnable app and ends with acceptance criteria.
 
 - Should the overview show a running total or a leaderboard across weeks or months?
 - Which domain and DNS provider will be used for the certificate? This is needed before Step 13.
+- Should an admin account that is not a family member (a purely technical account) be left out of the weekly overview? Today every active account is shown, so such an account would appear with 0 SP. A "takes part in the overview" switch per user would solve it.
 
 ## 11. Resolved questions
 

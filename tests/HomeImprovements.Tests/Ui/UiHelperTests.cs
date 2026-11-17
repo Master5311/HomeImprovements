@@ -42,6 +42,22 @@ public class UserAvatarHelperTests
     }
 }
 
+public class WeekLabelTests
+{
+    [Theory]
+    [InlineData(2026, 47, "16. 11. – 22. 11. 2026")]
+    [InlineData(2026, 46, "9. 11. – 15. 11. 2026")]
+    [InlineData(2026, 1, "29. 12. 2025 – 4. 1. 2026")]   // spans New Year: both years
+    [InlineData(2026, 53, "28. 12. 2026 – 3. 1. 2027")]
+    [InlineData(2026, 14, "30. 3. – 5. 4. 2026")]         // spans a month
+    public void FormatWeekRange(int isoYear, int isoWeek, string expected)
+    {
+        var week = HomeImprovements.Web.Services.WeekCalculator.GetWeek(isoYear, isoWeek, "Europe/Prague");
+
+        Assert.Equal(expected, DateTimeDisplay.FormatWeekRange(week));
+    }
+}
+
 public class DateLabelTests
 {
     private static readonly DateOnly Tuesday = new(2026, 11, 17);

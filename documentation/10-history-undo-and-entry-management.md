@@ -7,6 +7,8 @@
 
 ## Tasks
 
+> **Do not forget (from Step 09):** every change to an entry (undo, admin edit, admin delete, admin add) must call `OverviewNotifier.NotifyChanged()`, so the open overview pages update by themselves.
+
 ### 10.1 History of past weeks (overview)
 - This is already prepared in Step 09: the previous and next buttons and the `rok`/`tyden` query parameters.
 - Add a week picker (`MudDatePicker`): selecting any date jumps to that date's week.
