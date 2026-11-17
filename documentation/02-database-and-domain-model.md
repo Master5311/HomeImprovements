@@ -23,7 +23,7 @@ migration on the localhost SQL Server database `HomeImprovements`.
 | `Name` | `string` (100) | Required, unique |
 | `Description` | `string?` (500) | Optional |
 | `StoryPoints` | `int` | Required, 1–100 |
-| `Icon` | `string?` (100) | Key of a MudBlazor icon, e.g. `Icons.Material.Filled.CleaningServices` |
+| `Icon` | `string?` (100) | Short key of a Material icon, e.g. `CleaningServices`. Step 06 maps it to `Icons.Material.Filled.*`. |
 | `IsActive` | `bool` | Inactive activities are hidden from the dropdown |
 | `SortOrder` | `int` | Order in the dropdown |
 | `CreatedAtUtc` | `DateTime` | |
@@ -59,11 +59,13 @@ migration on the localhost SQL Server database `HomeImprovements`.
 - FKs use `DeleteBehavior.Restrict`, so the database never cascades deletes into history.
 - Check constraints: `StoryPoints > 0`, `WeeklyLimitStoryPoints > 0`.
 - All `DateTime` values are stored as UTC. Add a value converter that sets `DateTimeKind.Utc` on read.
+- *Implementation note:* `IsActive` columns have **no database default**. EF Core treats `false` on a `bool` as "not set", so a database default of `true` would silently overwrite an explicit `false`. The default comes from the C# property initialiser instead.
+- *Implementation note:* `AppSettings` also has a check constraint `[Id] = 1`, so only one settings row can ever exist.
 
 ### 2.4 Seed data (`HasData` / startup seeder)
 - An `AppSettings` row with `WeeklyLimitStoryPoints = 20` and `TimeZoneId = "Europe/Prague"`.
 - An `Admin` role (in Step 03).
-- Optional starter activities (Czech), which the admin can edit later:
+- Starter activities (Czech), which the admin can edit later. *Implemented* in `DbSeeder` at startup, **only when the `Activities` table is empty**, so renamed or removed activities are never re-created. They aren't added with `HasData`.
 
 | Name | SP | Icon |
 |------|----|------|

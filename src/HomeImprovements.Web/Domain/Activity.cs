@@ -1,0 +1,33 @@
+namespace HomeImprovements.Web.Domain;
+
+/// <summary>A household activity worth a number of story points.</summary>
+public class Activity
+{
+    public const int NameMaxLength = 100;
+    public const int DescriptionMaxLength = 500;
+    public const int IconMaxLength = 100;
+    public const int MinStoryPoints = 1;
+    public const int MaxStoryPoints = 100;
+
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    /// <summary>Value of the activity, 1–100 SP.</summary>
+    public int StoryPoints { get; set; }
+
+    /// <summary>Key of a Material icon, e.g. "CleaningServices" (mapped to an SVG in Step 06).</summary>
+    public string? Icon { get; set; }
+
+    /// <summary>Inactive activities are hidden from the dropdown but keep their history.</summary>
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>Order in the dropdown (ascending).</summary>
+    public int SortOrder { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public ICollection<ActivityCompletion> Completions { get; set; } = [];
+}
