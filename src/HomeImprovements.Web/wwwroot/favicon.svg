@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Home improvements">
+  <rect width="512" height="512" rx="104" fill="#1565C0"/>
+  <path d="M256 112 L104 244 H152 V396 H360 V244 H408 Z" fill="#FFFFFF"/>
+  <path d="M200 292 L240 332 L316 250" fill="none" stroke="#1565C0" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

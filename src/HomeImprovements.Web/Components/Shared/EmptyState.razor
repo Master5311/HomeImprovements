@@ -1,0 +1,24 @@
+@* Icon + message for lists and pages without content. Optional ChildContent holds an action button. *@
+<div class="hi-empty-state">
+    <MudIcon Icon="@Icon" Class="hi-empty-state-icon" />
+    <MudText Typo="Typo.h6">@Title</MudText>
+    @if (!string.IsNullOrEmpty(Text))
+    {
+        <MudText Typo="Typo.body2" Class="hi-muted">@Text</MudText>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter]
+    public string Icon { get; set; } = Icons.Material.Filled.Inbox;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

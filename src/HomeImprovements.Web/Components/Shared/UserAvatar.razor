@@ -1,0 +1,19 @@
+@using HomeImprovements.Web.Ui
+
+@* A circle with the user's initials in a blue shade that is the same for the same user everywhere. *@
+<MudAvatar Size="Size" Class="hi-avatar" title="@DisplayName"
+           Style="@($"background-color:{UserAvatarHelper.GetColor(UserId)}; color:#FFFFFF;")">
+    @UserAvatarHelper.GetInitials(DisplayName)
+</MudAvatar>
+
+@code {
+    /// <summary>Used only to pick the colour, so pass the user's id.</summary>
+    [Parameter]
+    public string? UserId { get; set; }
+
+    [Parameter]
+    public string? DisplayName { get; set; }
+
+    [Parameter]
+    public Size Size { get; set; } = Size.Medium;
+}

@@ -1,18 +1,39 @@
 ﻿@page "/"
 
-<PageTitle>Přehled – Home improvements</PageTitle>
+@using Microsoft.AspNetCore.Components.Authorization
 
-@* Temporary page verifying the MudBlazor setup and Czech culture. Replaced by the overview in Step 09. *@
-<MudPaper Class="pa-4">
-    <MudText Typo="Typo.h5" GutterBottom="true">Vítejte v aplikaci Home improvements</MudText>
-    <MudText Class="mb-4">Dnes je @DateTime.Now.ToString("dddd d. MMMM yyyy").</MudText>
+<PageHeader Title="Přehled" Icon="@Icons.Material.Filled.Dashboard" />
 
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CheckCircle"
-               OnClick="() => clicks++">
-        Testovací tlačítko (@clicks)
-    </MudButton>
+@* Placeholder. The weekly progress of every member arrives in Step 09. *@
+<MudPaper Class="pa-4 mb-4">
+    <div class="hi-welcome">
+        @if (_user is not null)
+        {
+            <UserAvatar UserId="@_user.UserId" DisplayName="@_user.DisplayName" Size="Size.Large" />
+            <div>
+                <MudText Typo="Typo.h6">Vítejte, @_user.DisplayName</MudText>
+                <MudText Typo="Typo.body2" Class="hi-muted">@DateTime.Now.ToString("dddd d. MMMM yyyy")</MudText>
+            </div>
+        }
+    </div>
 </MudPaper>
 
+<EmptyState Icon="@Icons.Material.Filled.BarChart"
+            Title="Týdenní přehled se připravuje"
+            Text="Brzy tu uvidíte, jak si každý z rodiny vede vůči týdennímu limitu.">
+    <MudButton Href="zaznam" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddTask" Class="mt-2">
+        Zaznamenat činnost
+    </MudButton>
+</EmptyState>
+
 @code {
-    private int clicks;
+    private CurrentUser? _user;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _user = AuthenticationState is null ? null : CurrentUser.FromPrincipal((await AuthenticationState).User);
+    }
 }

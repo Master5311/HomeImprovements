@@ -1,0 +1,30 @@
+@* Title row of a page: icon, heading and an optional slot for action buttons.
+   Also sets the browser tab title ("<page> – Home improvements"). *@
+<PageTitle>@Title – Home improvements</PageTitle>
+
+<div class="hi-page-header">
+    <div class="hi-page-header-title">
+        @if (!string.IsNullOrEmpty(Icon))
+        {
+            <MudIcon Icon="@Icon" Color="Color.Primary" />
+        }
+        <MudText Typo="Typo.h5" HtmlTag="h1">@Title</MudText>
+    </div>
+
+    @if (Actions is not null)
+    {
+        <div class="hi-page-header-actions">@Actions</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>A MudBlazor icon, e.g. <c>Icons.Material.Filled.Dashboard</c>.</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+}

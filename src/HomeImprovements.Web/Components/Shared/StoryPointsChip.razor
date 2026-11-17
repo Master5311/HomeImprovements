@@ -1,0 +1,21 @@
+@using HomeImprovements.Web.Ui
+
+@* "5 SP" with a star. The tooltip spells it out in Czech ("5 story pointů"). *@
+<MudChip T="string" Size="Size" Variant="Variant" Color="Color" Icon="@Icons.Material.Filled.Star"
+         title="@CzechPlural.StoryPoints(Points)">
+    @Points SP
+</MudChip>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Points { get; set; }
+
+    [Parameter]
+    public Size Size { get; set; } = Size.Small;
+
+    [Parameter]
+    public Variant Variant { get; set; } = Variant.Filled;
+
+    [Parameter]
+    public Color Color { get; set; } = Color.Primary;
+}

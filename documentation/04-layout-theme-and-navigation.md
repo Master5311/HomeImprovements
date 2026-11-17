@@ -19,7 +19,7 @@ Define a `MudTheme` with a blue palette:
 | Surface | `#FFFFFF` | `#132235` |
 | Success (limit reached) | `#2E7D32` | `#66BB6A` |
 | Warning (close to limit) | `#F9A825` | `#FFD54F` |
-| Info | `#0288D1` | `#4FC3F7` |
+| Info | `#0277BD` *(was `#0288D1`, too little contrast with white text)* | `#4FC3F7` |
 
 - Typography: Roboto, with a base size readable on phones (≥ 16 px for inputs to avoid iOS zoom).
 - Rounded corners: `DefaultBorderRadius = 8px`.
@@ -67,8 +67,26 @@ Define a `MudTheme` with a blue palette:
 - Placeholder pages for every route in the sitemap.
 
 ## Acceptance criteria
-- [ ] The app uses the blue theme throughout.
-- [ ] On a 360 px wide screen, the drawer is hidden behind a hamburger button and the bottom navigation is visible.
-- [ ] On desktop, the drawer is permanently visible.
-- [ ] Admin menu items are visible only to admins.
-- [ ] Every menu item has an icon and a Czech label.
+- [x] The app uses the blue theme throughout.
+- [x] On a phone, the drawer is hidden and the bottom navigation is visible. *(Checked on rendered pages. The hamburger button that opens the drawer needs a live connection, so it still has to be tried in a real browser.)*
+- [x] On desktop, the drawer is permanently visible.
+- [x] Admin menu items are visible only to admins. A member who opens an admin URL lands on *Přístup odepřen*.
+- [x] Every menu item has an icon and a Czech label.
+
+## Implementation notes (where the result differs from the plan)
+
+**Where things are:** the theme is `Theme/AppTheme.cs`. The shell is `Components/Layout/` (`MainLayout`, `NavMenu`, `BottomNav`). The shared components are in `Components/Shared/`, the admin placeholders in `Components/Admin/` (its `_Imports.razor` requires the admin policy for everything in the folder), and the other placeholders in `Components/Pages/`. Initials, avatar colour and the Czech plural of "story point" are in `Ui/`.
+
+**Static pages.** The login and account pages are server-rendered without a live connection, so on them the hamburger button and the dark-mode switch are left out. Links, the logout form and the bottom bar still work. On those pages the desktop menu is visible, and on a phone the menu is hidden and the bottom bar is the navigation (an admin on a phone reaches the admin pages from the overview, where the hamburger works).
+
+**Menu and drawer.** The drawer is a MudBlazor *responsive* drawer. Its hiding below 960 px is done by MudBlazor's CSS, so a phone never sees an open drawer while the page loads. The *Administrace* group is always expanded, which works on static pages and saves a tap. *Odhlásit* is both in the menu and as an icon in the app bar. It is a form (POST with an antiforgery token), not a link.
+
+**Dark mode.** The first paint is always light. After the connection is up, the saved choice (`localStorage`, key `hi-theme`) or the device setting is applied, so a dark-mode user may see a brief light flash. The switch is in the app bar and works only on interactive pages.
+
+**Contrast.** Light blue as a text colour is too faint on white, so muted text uses a neutral grey (`.hi-muted`) and not MudBlazor's "secondary" colour. Text on the secondary, warning and (dark) tertiary colours is dark. A test (`ThemeContrastTests`) checks every text and background pair of both palettes against WCAG AA (4.5:1).
+
+**Phones.** The bottom bar honours the notch and the home indicator (`viewport-fit=cover`). Notifications are lifted above the bar and the page content has room below it.
+
+**Icons.** `wwwroot/favicon.svg` (a house with a check mark) is the master. `favicon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `apple-touch-icon.png` were generated from the same shapes. The web manifest that uses them comes in Step 11.
+
+**Placeholders.** Every route of the sitemap exists. The pages that aren't built yet say "Připravujeme" and name their step.

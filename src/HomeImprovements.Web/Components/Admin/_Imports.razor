@@ -1,0 +1,3 @@
+@using Microsoft.AspNetCore.Authorization
+@* Everything in this folder is for administrators only (on top of the signed-in requirement). *@
+@attribute [Authorize(Policy = AppPolicies.AdminOnly)]

@@ -18,6 +18,211 @@ h1:focus {
     outline: none;
 }
 
+/* ---- App shell ---- */
+
+.hi-brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.hi-brand-text {
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.hi-user-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 44px;
+    padding: 0 .5rem;
+    color: inherit;
+    text-decoration: none;
+    border-radius: 8px;
+}
+
+.hi-user-link:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.hi-user-name {
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hi-avatar {
+    font-weight: 500;
+}
+
+.hi-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: 1.25rem;
+}
+
+.hi-page-header-title {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+.hi-page-header-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.hi-welcome {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.hi-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .5rem;
+    padding: 2.5rem 1rem;
+    text-align: center;
+}
+
+.hi-empty-state-icon {
+    width: 4rem;
+    height: 4rem;
+    color: var(--mud-palette-primary);
+    opacity: .6;
+}
+
+.hi-dialog-title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+/* Muted copy. (MudBlazor's "secondary" colour is the light blue, which is too faint for text.) */
+.hi-muted {
+    color: var(--mud-palette-text-secondary);
+}
+
+/* The logout button in the menu looks like a menu link. */
+.hi-nav-button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .65rem;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 1.1rem;
+    font: inherit;
+    font-size: .875rem;
+    text-align: left;
+    color: var(--mud-palette-text-primary);
+    background: transparent;
+    border: 0;
+    border-radius: var(--mud-default-borderradius);
+    cursor: pointer;
+}
+
+.hi-nav-button .mud-icon-root {
+    color: var(--mud-palette-action-default);
+}
+
+.hi-nav-button:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.hi-nav-button:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+}
+
+/* Bottom navigation: phones only. */
+.hi-bottom-nav {
+    display: none;
+}
+
+@media (max-width: 599.98px) {
+    .hi-user-name {
+        display: none;
+    }
+
+    .hi-brand-text {
+        font-size: 1.1rem;
+    }
+
+    .hi-bottom-nav {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1200; /* above the content, below dialogs and the open drawer */
+        display: flex;
+        align-items: stretch;
+        justify-content: space-around;
+        height: calc(64px + env(safe-area-inset-bottom));
+        padding-bottom: env(safe-area-inset-bottom);
+        background: var(--mud-palette-surface);
+        border-top: 1px solid var(--mud-palette-lines-default);
+        box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    .hi-bn-item {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        min-width: 44px;
+        font-size: .75rem;
+        color: var(--mud-palette-text-secondary);
+        text-decoration: none;
+    }
+
+    .hi-bn-item.active {
+        color: var(--mud-palette-primary);
+        font-weight: 500;
+    }
+
+    /* The main action stands out: a round button that rises above the bar. */
+    .hi-bn-fab {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        margin-top: -22px;
+        color: var(--mud-palette-primary-text);
+        background: var(--mud-palette-primary);
+        border-radius: 50%;
+        box-shadow: 0 3px 8px rgba(13, 71, 161, 0.45);
+    }
+
+    .hi-bn-primary {
+        color: var(--mud-palette-primary);
+        font-weight: 500;
+    }
+
+    /* Keep the last content and the notifications clear of the bar. */
+    .hi-main {
+        padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+
+    .mud-snackbar-location-bottom-center,
+    .mud-snackbar-location-bottom-left,
+    .mud-snackbar-location-bottom-right {
+        bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+}
+
 /* ---- Static (server-rendered) account pages: plain HTML in blue ---- */
 
 .hi-auth {

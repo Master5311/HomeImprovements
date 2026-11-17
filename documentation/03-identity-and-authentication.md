@@ -64,7 +64,7 @@ At startup:
 - [x] Opening `/` while signed out redirects to `/Account/Login`.
 - [x] `/Account/Register` doesn't exist: a signed-in user gets 404. A signed-out visitor is redirected to the login page like for any other URL (see the note below).
 - [x] The seeded admin can sign in.
-- [ ] A non-admin user who opens `/admin/...` sees Access Denied. *The policy and the redirect exist; this can only be tried once the admin pages exist (Step 05).*
+- [x] A non-admin user who opens `/admin/...` sees Access Denied. *(Checked in Step 04, when the admin placeholder pages appeared.)*
 - [x] An inactive user can't sign in, and an open session of a user who is deactivated ends within about a minute.
 - [x] Every text on the login and change-password pages is in Czech.
 
