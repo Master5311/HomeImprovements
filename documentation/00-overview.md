@@ -163,7 +163,6 @@ Each step produces a working, runnable app and ends with acceptance criteria.
 
 - Should the overview show a running total or a leaderboard across weeks or months?
 - Which domain and DNS provider will be used for the certificate? This is needed before Step 13.
-- Should an admin account that is not a family member (a purely technical account) be left out of the weekly overview? Today every active account is shown, so such an account would appear with 0 SP. A "takes part in the overview" switch per user would solve it.
 
 ## 11. Resolved questions
 
@@ -172,3 +171,4 @@ Each step produces a working, runnable app and ends with acceptance criteria.
 | App name shown on screen | "Home improvements" (English) |
 | Can a user log an activity for a past day? | Yes, any day from Monday of the current week to today |
 | HTTPS on the home network? | Yes, with your own domain and a Let's Encrypt certificate |
+| Is the admin a family member? | Yes. The admin takes part like everybody else and is shown in the weekly overview |

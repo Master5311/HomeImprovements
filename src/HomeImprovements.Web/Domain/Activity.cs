@@ -1,7 +1,7 @@
 namespace HomeImprovements.Web.Domain;
 
 /// <summary>A household activity worth a number of story points.</summary>
-public class Activity
+public class Activity : IVersioned
 {
     public const int NameMaxLength = 100;
     public const int DescriptionMaxLength = 500;
@@ -28,6 +28,9 @@ public class Activity
     public int SortOrder { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }
+
+    /// <summary>Changes on every save, so two admins editing at once are noticed. See <see cref="IVersioned"/>.</summary>
+    public Guid Version { get; set; }
 
     public ICollection<ActivityCompletion> Completions { get; set; } = [];
 }

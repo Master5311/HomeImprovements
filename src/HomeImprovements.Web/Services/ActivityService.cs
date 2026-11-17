@@ -14,7 +14,8 @@ public sealed record ActivityListItem(
     string? Icon,
     bool IsActive,
     int SortOrder,
-    int CompletionCount);
+    int CompletionCount,
+    Guid Version);
 
 /// <summary>An activity as the record-activity dropdown needs it.</summary>
 public sealed record ActivityOption(int Id, string Name, int StoryPoints, string? Icon);
@@ -58,7 +59,7 @@ public sealed class ActivityService(
             .AsNoTracking()
             .Where(a => includeInactive || a.IsActive)
             .Select(a => new ActivityListItem(
-                a.Id, a.Name, a.Description, a.StoryPoints, a.Icon, a.IsActive, a.SortOrder, a.Completions.Count()))
+                a.Id, a.Name, a.Description, a.StoryPoints, a.Icon, a.IsActive, a.SortOrder, a.Completions.Count(), a.Version))
             .ToListAsync(ct);
 
         return Ordered(rows, r => r.SortOrder, r => r.Name, r => r.Id);
@@ -107,12 +108,27 @@ public sealed class ActivityService(
         return ToItem(activity, completionCount: 0);
     }
 
-    public async Task<ActivityListItem> UpdateAsync(int id, ActivityInput input, CancellationToken ct = default)
+    /// <summary>
+    /// Changes an activity. When <paramref name="version"/> (the one the admin saw) is given and the activity has been saved
+    /// by somebody else since, nothing is overwritten and the admin is asked to load it again.
+    /// </summary>
+    public async Task<ActivityListItem> UpdateAsync(int id, ActivityInput input, Guid? version = null, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await guard.RequireAdminAsync(db, ct);
 
         var activity = await FindAsync(db, id, ct);
+        if (version is { } seen)
+        {
+            if (activity.Version != seen)
+            {
+                throw ChangedMeanwhile();
+            }
+
+            // Also compared by the database when saving, in case somebody saves between this check and then.
+            db.Entry(activity).Property(a => a.Version).OriginalValue = seen;
+        }
+
         var clean = Validate(input);
         await EnsureNameIsFreeAsync(db, clean.Name, exceptId: id, ct);
 
@@ -227,6 +243,10 @@ public sealed class ActivityService(
         {
             await db.SaveChangesAsync(ct);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw ChangedMeanwhile();
+        }
         catch (DbUpdateException ex) when (IsDuplicateName(ex))
         {
             var name = db.ChangeTracker.Entries<Activity>().Select(e => e.Entity.Name).FirstOrDefault() ?? string.Empty;
@@ -237,6 +257,9 @@ public sealed class ActivityService(
     private static bool IsDuplicateName(DbUpdateException ex) =>
         ex.ToString().Contains("IX_Activities_Name", StringComparison.Ordinal)        // SQL Server
         || ex.ToString().Contains("UNIQUE constraint failed: Activities.Name", StringComparison.Ordinal); // SQLite (tests)
+
+    private static DomainException ChangedMeanwhile() =>
+        new("Činnost byla mezitím změněna jiným správcem nebo smazána. Načtěte ji znovu.");
 
     private static DomainException DuplicateName(string name) => new($"Činnost „{name}“ už existuje.");
 
@@ -283,5 +306,5 @@ public sealed class ActivityService(
         [.. items.OrderBy(sortOrder).ThenBy(name, CzechNames).ThenBy(id)];
 
     private static ActivityListItem ToItem(Activity a, int completionCount) =>
-        new(a.Id, a.Name, a.Description, a.StoryPoints, a.Icon, a.IsActive, a.SortOrder, completionCount);
+        new(a.Id, a.Name, a.Description, a.StoryPoints, a.Icon, a.IsActive, a.SortOrder, completionCount, a.Version);
 }

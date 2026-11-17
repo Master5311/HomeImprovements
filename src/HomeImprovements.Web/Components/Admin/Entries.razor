@@ -1,7 +1,328 @@
 @page "/admin/zaznamy"
 
-<PageHeader Title="Správa záznamů" Icon="@Icons.Material.Filled.EditNote" />
+@using HomeImprovements.Web.Ui
 
-<EmptyState Icon="@Icons.Material.Filled.EditNote"
-            Title="Připravujeme"
-            Text="Tady budete opravovat nebo mazat záznamy všech členů (Krok 10)." />
+@inject EntryAdminService EntryAdmin
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Správa záznamů" Icon="@Icons.Material.Filled.EditNote">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddCircle" OnClick="AddAsync">
+            Přidat záznam
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3 mb-3 hi-filters" Elevation="1">
+    @if (_choices is not null)
+    {
+        <MudSelect T="string" Label="Uživatel" Variant="Variant.Outlined" Margin="Margin.Dense" Class="hi-filter-user"
+                   Clearable="true" Placeholder="Všichni" Value="_userId" ValueChanged="OnUserChanged">
+            @foreach (var user in _choices.Users)
+            {
+                <MudSelectItem T="string" Value="@user.Id">@user.Name@(user.IsActive ? "" : " (neaktivní)")</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudSelect T="int?" Label="Činnost" Variant="Variant.Outlined" Margin="Margin.Dense" Class="hi-filter-activity"
+                   Clearable="true" Placeholder="Všechny" Value="_activityId" ValueChanged="OnActivityChanged">
+            @foreach (var activity in _choices.Activities)
+            {
+                <MudSelectItem T="int?" Value="@((int?)activity.Id)">@activity.Name@(activity.IsActive ? "" : " (neaktivní)")</MudSelectItem>
+            }
+        </MudSelect>
+    }
+
+    <MudDatePicker DateFormat="d. M. yyyy" Label="Od" Variant="Variant.Outlined" Margin="Margin.Dense" Class="hi-filter-date"
+                   Date="_from" DateChanged="OnFromChanged" Editable="true" Clearable="true"
+                   PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" ShowWeekNumbers="true" />
+
+    <MudDatePicker DateFormat="d. M. yyyy" Label="Do" Variant="Variant.Outlined" Margin="Margin.Dense" Class="hi-filter-date"
+                   Date="_to" DateChanged="OnToChanged" Editable="true" Clearable="true"
+                   PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" ShowWeekNumbers="true" />
+
+    @if (HasFilter)
+    {
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.FilterAltOff" OnClick="ClearFiltersAsync">Zrušit filtry</MudButton>
+    }
+</MudPaper>
+
+@if (_page is null || _choices is null)
+{
+    <div class="hi-loading"><MudProgressCircular Indeterminate="true" aria-label="Načítám" /></div>
+}
+else if (_page.Items.Count == 0)
+{
+    <EmptyState Icon="@Icons.Material.Filled.EditNote"
+                Title="@(HasFilter ? "Nic nenalezeno" : "Zatím žádné záznamy")"
+                Text="@(HasFilter ? "Zkuste jiný filtr." : "Záznamy členů rodiny se objeví tady.")" />
+}
+else
+{
+    @* Desktop: a table. Phone: cards. Both are in the page; CSS shows one of them (see app.css). *@
+    <div class="hi-only-desktop">
+        <MudTable T="AdminEntry" Items="_page.Items" Hover="true" Elevation="1">
+            <HeaderContent>
+                <MudTh>Kdy</MudTh>
+                <MudTh>Uživatel</MudTh>
+                <MudTh>Činnost</MudTh>
+                <MudTh>Body</MudTh>
+                <MudTh>Příznaky</MudTh>
+                <MudTh Style="text-align:right">Akce</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Kdy">@DateTimeDisplay.FormatDateTime(context.CompletedAtUtc, _choices.TimeZoneId)</MudTd>
+                <MudTd DataLabel="Uživatel">
+                    <div class="hi-user-cell">
+                        <UserAvatar UserId="@context.UserId" DisplayName="@context.UserName" Size="Size.Small" />
+                        <span>@context.UserName</span>
+                        @if (!context.UserActive)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Neaktivní</MudChip>
+                        }
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Činnost">
+                    <div class="hi-user-cell @(context.ActivityActive ? "" : "hi-inactive")">
+                        <span class="hi-activity-icon hi-activity-icon-small"><MudIcon Icon="@ActivityIcons.Get(context.ActivityIcon).Svg" Size="Size.Small" /></span>
+                        <span>@context.ActivityName</span>
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Body"><StoryPointsChip Points="context.StoryPoints" /></MudTd>
+                <MudTd DataLabel="Příznaky"><div class="hi-chips">@Flags(context)</div></MudTd>
+                <MudTd DataLabel="Akce">@RowActions(context)</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </div>
+
+    <div class="hi-only-phone hi-card-list">
+        @foreach (var entry in _page.Items)
+        {
+            <MudPaper Class="pa-3" Elevation="1">
+                <div class="hi-user-card-head">
+                    <UserAvatar UserId="@entry.UserId" DisplayName="@entry.UserName" Size="Size.Medium" />
+                    <div class="hi-user-card-id">
+                        <div class="hi-user-card-name">@entry.UserName</div>
+                        <div class="hi-muted hi-user-card-email">@DateTimeDisplay.FormatDateTime(entry.CompletedAtUtc, _choices.TimeZoneId)</div>
+                    </div>
+                    <StoryPointsChip Points="entry.StoryPoints" />
+                </div>
+                <div class="hi-user-cell mt-2 @(entry.ActivityActive ? "" : "hi-inactive")">
+                    <span class="hi-activity-icon hi-activity-icon-small"><MudIcon Icon="@ActivityIcons.Get(entry.ActivityIcon).Svg" Size="Size.Small" /></span>
+                    <span>@entry.ActivityName</span>
+                </div>
+                <div class="hi-chips mt-2">@Flags(entry)</div>
+                @RowActions(entry)
+            </MudPaper>
+        }
+    </div>
+
+    <div class="hi-pager">
+        <span class="hi-muted">Celkem @CzechPlural.Entries(_page.Total)</span>
+        @if (_page.PageCount > 1)
+        {
+            <MudPagination Count="_page.PageCount" Selected="_page.Page" SelectedChanged="GoToPageAsync"
+                           ShowFirstButton="true" ShowLastButton="true" BoundaryCount="1" MiddleCount="3" />
+        }
+    </div>
+}
+
+@code {
+    private static readonly DialogOptions DialogOpts = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseButton = true,
+        CloseOnEscapeKey = true,
+    };
+
+    private EntryChoices? _choices;
+    private EntryPage? _page;
+    private string? _userId;
+    private int? _activityId;
+    private DateTime? _from;
+    private DateTime? _to;
+    private int _pageNumber = 1;
+
+    private bool HasFilter => _userId is not null || _activityId is not null || _from is not null || _to is not null;
+
+    private EntryFilter Filter => new(
+        _userId,
+        _activityId,
+        _from is { } from ? DateOnly.FromDateTime(from) : null,
+        _to is { } to ? DateOnly.FromDateTime(to) : null);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The server-side pre-render only shows the spinner. The data is loaded once the page is live.
+        if (RendererInfo.IsInteractive)
+        {
+            try
+            {
+                _choices = await EntryAdmin.GetChoicesAsync();
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+                return;
+            }
+
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _page = await EntryAdmin.QueryAsync(Filter, _pageNumber);
+            _pageNumber = _page.Page; // the service keeps the page in range
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task NewFilterAsync()
+    {
+        _pageNumber = 1;
+        await LoadAsync();
+    }
+
+    private async Task OnUserChanged(string? userId)
+    {
+        _userId = userId;
+        await NewFilterAsync();
+    }
+
+    private async Task OnActivityChanged(int? activityId)
+    {
+        _activityId = activityId;
+        await NewFilterAsync();
+    }
+
+    private async Task OnFromChanged(DateTime? date)
+    {
+        _from = date;
+        await NewFilterAsync();
+    }
+
+    private async Task OnToChanged(DateTime? date)
+    {
+        _to = date;
+        await NewFilterAsync();
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        (_userId, _activityId, _from, _to) = (null, null, null, null);
+        await NewFilterAsync();
+    }
+
+    private async Task GoToPageAsync(int page)
+    {
+        _pageNumber = page;
+        await LoadAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var parameters = new DialogParameters<EntryEditDialog>
+        {
+            { x => x.Choices, _choices! },
+            { x => x.TimeZoneId, _choices!.TimeZoneId },
+            { x => x.SuggestedUserId, _userId },
+        };
+
+        var dialog = await Dialogs.ShowAsync<EntryEditDialog>("Přidat záznam", parameters, DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: AdminEntry added })
+        {
+            await LoadAsync();
+            Snackbar.Add($"Záznam {added.ActivityName} pro {added.UserName} byl přidán.", Severity.Success);
+        }
+    }
+
+    private async Task EditAsync(AdminEntry entry)
+    {
+        var parameters = new DialogParameters<EntryEditDialog>
+        {
+            { x => x.Entry, entry },
+            { x => x.Choices, _choices! },
+            { x => x.TimeZoneId, _choices!.TimeZoneId },
+        };
+
+        var dialog = await Dialogs.ShowAsync<EntryEditDialog>("Upravit záznam", parameters, DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: AdminEntry saved })
+        {
+            await LoadAsync();
+            Snackbar.Add($"Záznam {saved.ActivityName} pro {saved.UserName} byl uložen.", Severity.Success);
+        }
+        else
+        {
+            await LoadAsync(); // after a conflict message the list should show what is really stored
+        }
+    }
+
+    private async Task DeleteAsync(AdminEntry entry)
+    {
+        var confirmed = await Dialogs.ConfirmAsync(
+            "Smazat záznam",
+            $"Opravdu smazat záznam {entry.ActivityName} ({entry.StoryPoints} SP) uživatele {entry.UserName} " +
+            $"z {DateTimeDisplay.FormatDateTime(entry.CompletedAtUtc, _choices!.TimeZoneId)}? Tuto akci nelze vrátit.",
+            "Smazat",
+            danger: true);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        string message;
+        var severity = Severity.Success;
+        try
+        {
+            await EntryAdmin.DeleteAsync(entry.Id, entry.Version);
+            message = $"Záznam {entry.ActivityName} uživatele {entry.UserName} byl smazán.";
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            message = ex.Message;
+            severity = Severity.Error;
+        }
+
+        await LoadAsync();
+        Snackbar.Add(message, severity);
+    }
+
+    private static RenderFragment Flags(AdminEntry entry) =>
+        @<text>
+            @if (entry.IsBackdated)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.History"
+                         title="Zapsáno později, než bylo uděláno">Zpětně</MudChip>
+            }
+            @if (entry.ModifiedAtUtc is { } modified)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.AdminPanelSettings"
+                         title="@($"Změnil správce {entry.ModifiedByName}")">Upraveno</MudChip>
+            }
+        </text>;
+
+    private RenderFragment RowActions(AdminEntry entry) =>
+        @<div class="hi-row-actions">
+            <MudTooltip Text="Upravit">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => EditAsync(entry)"
+                               aria-label="@($"Upravit záznam {entry.ActivityName} uživatele {entry.UserName}")" />
+            </MudTooltip>
+            <MudTooltip Text="Smazat">
+                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => DeleteAsync(entry)"
+                               aria-label="@($"Smazat záznam {entry.ActivityName} uživatele {entry.UserName}")" />
+            </MudTooltip>
+        </div>;
+}

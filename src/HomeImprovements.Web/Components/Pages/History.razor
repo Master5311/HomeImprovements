@@ -1,7 +1,275 @@
 @page "/historie"
 
+@using HomeImprovements.Web.Ui
+
+@inject CompletionService CompletionApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject TimeProvider Time
+
 <PageHeader Title="Moje historie" Icon="@Icons.Material.Filled.History" />
 
-<EmptyState Icon="@Icons.Material.Filled.History"
-            Title="Připravujeme"
-            Text="Tady najdete svoje záznamy po týdnech (Krok 10)." />
+<MudPaper Class="pa-3 mb-3 hi-filters" Elevation="1">
+    <MudSelect T="int" Label="Činnost" Variant="Variant.Outlined" Margin="Margin.Dense" Class="hi-filter-activity"
+               MultiSelection="true" Clearable="true"
+               SelectedValues="_activityIds" SelectedValuesChanged="OnActivitiesChanged"
+               MultiSelectionTextFunc="@(names => names.Count == 1 ? names[0] : $"Vybráno: {names.Count}")"
+               Placeholder="Všechny činnosti">
+        @foreach (var choice in _choices)
+        {
+            <MudSelectItem T="int" Value="@choice.Id">@choice.Name</MudSelectItem>
+        }
+    </MudSelect>
+
+    <MudDatePicker DateFormat="d. M. yyyy" Label="Od" Variant="Variant.Outlined" Margin="Margin.Dense" Class="hi-filter-date"
+                   Date="_from" DateChanged="OnFromChanged" Editable="true" Clearable="true"
+                   PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" ShowWeekNumbers="true" />
+
+    <MudDatePicker DateFormat="d. M. yyyy" Label="Do" Variant="Variant.Outlined" Margin="Margin.Dense" Class="hi-filter-date"
+                   Date="_to" DateChanged="OnToChanged" Editable="true" Clearable="true"
+                   PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" ShowWeekNumbers="true" />
+
+    @if (HasFilter)
+    {
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.FilterAltOff" OnClick="ClearFiltersAsync">Zrušit filtr</MudButton>
+    }
+</MudPaper>
+
+@if (_weeks is null)
+{
+    <div class="hi-loading"><MudProgressCircular Indeterminate="true" aria-label="Načítám" /></div>
+}
+else if (_weeks.Count == 0)
+{
+    <EmptyState Icon="@Icons.Material.Filled.History"
+                Title="@(HasFilter ? "Nic nenalezeno" : "Zatím jste nic nezaznamenali")"
+                Text="@(HasFilter ? "Zkuste jiný filtr." : "Až si zapíšete první činnost, najdete ji tady.")">
+        @if (!HasFilter)
+        {
+            <MudButton Href="zaznam" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddTask" Class="mt-2">
+                Zaznamenat činnost
+            </MudButton>
+        }
+    </EmptyState>
+}
+else
+{
+    <div class="hi-history">
+        @foreach (var week in _weeks)
+        {
+            <section class="hi-history-week" aria-label="@WeekTitle(week.Week)">
+                <div class="hi-history-week-head">
+                    <div>
+                        <strong>@WeekTitle(week.Week)</strong>
+                        <span class="hi-muted"> · @DateTimeDisplay.FormatWeekRange(week.Week)</span>
+                    </div>
+                    <div class="hi-history-week-points">
+                        <strong>@week.WeekPoints / @_limit SP</strong>
+                        @if (HasFilter)
+                        {
+                            <span class="hi-muted"> (zobrazeno @week.ShownPoints SP)</span>
+                        }
+                    </div>
+                </div>
+
+                <MudProgressLinear Value="@Math.Min(100, OverviewService.PercentOf(week.WeekPoints, _limit))" Rounded="true" Size="Size.Medium"
+                                   Color="@BarColor(week.WeekPoints)" Class="mb-2"
+                                   aria-label="@($"{WeekTitle(week.Week)}: {week.WeekPoints} z {_limit} SP")" />
+
+                <MudPaper Elevation="1">
+                    <ul class="hi-recent-list">
+                        @foreach (var entry in week.Entries)
+                        {
+                            <li class="hi-recent-item">
+                                <span class="hi-activity-icon"><MudIcon Icon="@ActivityIcons.Get(entry.Icon).Svg" /></span>
+                                <span class="hi-recent-name">@entry.ActivityName</span>
+                                <StoryPointsChip Points="entry.StoryPoints" />
+                                @if (entry.ChangedByAdmin)
+                                {
+                                    <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Size="Size.Small" Class="hi-muted"
+                                             title="Upravil správce" />
+                                }
+                                @if (entry.CanUndo)
+                                {
+                                    <MudTooltip Text="Zrušit záznam">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small"
+                                                       OnClick="() => UndoAsync(entry)"
+                                                       aria-label="@($"Zrušit záznam {entry.ActivityName}")" />
+                                    </MudTooltip>
+                                }
+                                <span class="hi-muted hi-recent-when">@DateTimeDisplay.FormatWhen(entry.CompletedAtUtc, Time.GetUtcNow(), _timeZoneId)</span>
+                            </li>
+                        }
+                    </ul>
+                </MudPaper>
+            </section>
+        }
+
+        @* Stays on the page (inactive instead of removed) so the keyboard focus is not lost when the last weeks are loaded. *@
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ExpandMore" OnClick="LoadMoreAsync"
+                   Class="@(_hasMore ? "" : "hi-is-disabled")" aria-disabled="@(_hasMore ? "false" : "true")">
+            @(_hasMore ? "Načíst další týdny" : "To je celá historie")
+        </MudButton>
+    </div>
+}
+
+@code {
+    private const int WeeksPerPage = 4;
+
+    private IReadOnlyList<ActivityChoiceForHistory> _choices = [];
+    private HashSet<int> _activityIds = [];
+    private DateTime? _from;
+    private DateTime? _to;
+
+    private List<HistoryWeek>? _weeks;
+    private int _limit;
+    private string _timeZoneId = AppSettings.DefaultTimeZoneId;
+    private bool _hasMore;
+    private DateTime? _cursor;
+    private bool _loading;
+
+    private bool HasFilter => _activityIds.Count > 0 || _from is not null || _to is not null;
+
+    private HistoryFilter Filter => new(
+        _activityIds.Count > 0 ? [.. _activityIds] : null,
+        _from is { } from ? DateOnly.FromDateTime(from) : null,
+        _to is { } to ? DateOnly.FromDateTime(to) : null);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The server-side pre-render only shows the spinner. The data is loaded once the page is live.
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadChoicesAsync();
+            await ReloadAsync();
+        }
+    }
+
+    private async Task LoadChoicesAsync()
+    {
+        try
+        {
+            _choices = await CompletionApi.GetMyActivityChoicesAsync();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    /// <summary>Starts again from the newest week. <paramref name="weeks"/> lets a reload keep as many weeks as were on screen.</summary>
+    private async Task ReloadAsync(int weeks = WeeksPerPage)
+    {
+        try
+        {
+            var page = await CompletionApi.GetMyHistoryAsync(Filter, beforeUtc: null, weeks);
+            _weeks = [.. page.Weeks];
+            Apply(page);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _weeks = [];
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        if (!_hasMore || _loading)
+        {
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            var page = await CompletionApi.GetMyHistoryAsync(Filter, _cursor, WeeksPerPage);
+            _weeks!.AddRange(page.Weeks);
+            Apply(page);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Apply(HistoryPage page)
+    {
+        _limit = page.WeeklyLimit;
+        _timeZoneId = page.TimeZoneId;
+        _hasMore = page.HasMore;
+        _cursor = page.NextBeforeUtc;
+    }
+
+    private async Task OnActivitiesChanged(IEnumerable<int> selected)
+    {
+        _activityIds = [.. selected];
+        await ReloadAsync();
+    }
+
+    private async Task OnFromChanged(DateTime? date)
+    {
+        _from = date;
+        await ReloadAsync();
+    }
+
+    private async Task OnToChanged(DateTime? date)
+    {
+        _to = date;
+        await ReloadAsync();
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        _activityIds = [];
+        _from = null;
+        _to = null;
+        await ReloadAsync();
+    }
+
+    private async Task UndoAsync(HistoryEntry entry)
+    {
+        var confirmed = await Dialogs.ConfirmAsync(
+            "Zrušit záznam",
+            $"Opravdu zrušit záznam {entry.ActivityName} ({entry.StoryPoints} SP)?",
+            "Zrušit záznam",
+            danger: true);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        string message;
+        var severity = Severity.Info;
+        try
+        {
+            await CompletionApi.UndoAsync(entry.Id);
+            message = $"Záznam {entry.ActivityName} byl zrušen.";
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            message = ex.Message;
+            severity = Severity.Error;
+        }
+
+        await LoadChoicesAsync();
+        await ReloadAsync(Math.Max(WeeksPerPage, _weeks?.Count ?? 0)); // keep as many weeks on screen as there were
+        Snackbar.Add(message, severity);
+    }
+
+    private string WeekTitle(WeekRange week) => $"Týden {week.IsoWeekNumber}" +
+        (week.IsoYear == WeekCalculator.GetWeek(Time.GetUtcNow(), _timeZoneId).IsoYear ? string.Empty : $" / {week.IsoYear}");
+
+    private Color BarColor(int points) => OverviewService.StatusOf(points, _limit) switch
+    {
+        ProgressStatus.Done => Color.Success,
+        ProgressStatus.AlmostDone => Color.Warning,
+        ProgressStatus.InProgress => Color.Primary,
+        _ => Color.Default,
+    };
+}

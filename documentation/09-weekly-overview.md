@@ -87,4 +87,4 @@ Also checked end to end in a real browser (headless Edge, 24 steps, with several
 - **"Další týden" and "Tento týden" use `aria-disabled`, not `disabled`,** at the current week, so the keyboard focus isn't lost when the click itself turns them off. They look off and do nothing. On a phone "Tento týden" is only an icon (its name stays for screen readers).
 - **Status is never only a colour:** a text ("Splněno", "zbývá 5 SP") with an icon goes with the bar colour (green, amber, blue, grey).
 - **The week title** is "Týden 47", with the ISO year added when it isn't the current one ("Týden 46 / 2025"). The dates are "16. 11. – 22. 11. 2026", or with both years across New Year.
-- **The admin appears as a member too.** Every active account is a family member for the overview. If the admin account is a technical one that doesn't take part, it would show with 0 SP. See the open question in the overview.
+- **The admin appears as a member too.** Every active account is a family member for the overview. *(Decided: the admin is a family member as well, so this stays as it is.)*

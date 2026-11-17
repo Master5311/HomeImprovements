@@ -53,6 +53,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddScoped<AdminGuard>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<CompletionService>();
+builder.Services.AddScoped<EntryAdminService>();
 builder.Services.AddSingleton<OverviewNotifier>();
 builder.Services.AddScoped<OverviewService>();
 builder.Services.AddScoped<UserAdminService>();

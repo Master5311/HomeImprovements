@@ -304,6 +304,89 @@ h1:focus {
     border-color: var(--mud-palette-primary);
 }
 
+/* Filters (history, admin entries) and the pages that use them. */
+.hi-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+.hi-filters .hi-filter-user,
+.hi-filters .hi-filter-activity {
+    flex: 1 1 14rem;
+}
+
+.hi-filters .hi-filter-date {
+    flex: 0 1 11rem;
+}
+
+.hi-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+.hi-history {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    align-items: stretch;
+}
+
+.hi-history-week-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .25rem .75rem;
+    margin-bottom: .375rem;
+}
+
+.hi-history-week:focus {
+    outline: none;
+}
+
+.hi-points-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.hi-points-row > :first-child {
+    flex: 1 1 9rem;
+}
+
+.hi-when-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.hi-when-row > * {
+    flex: 1 1 10rem;
+}
+
+.hi-jump {
+    flex: 0 1 15rem;
+    margin-left: auto;
+}
+
+@media (max-width: 599.98px) {
+    .hi-jump {
+        flex: 1 1 100%;
+        margin-left: 0;
+    }
+
+    .hi-filters .hi-filter-date {
+        flex: 1 1 8rem;
+    }
+}
+
 /* Overview. */
 .hi-week-nav {
     display: flex;
@@ -901,3 +984,11 @@ h1:focus {
     .blazor-error-boundary::after {
         content: "Došlo k chybě.";
     }
+
+@media (max-width: 599.98px) {
+    /* Touch targets: the small icon buttons in lists are enlarged on phones. */
+    .hi-recent-item .mud-icon-button {
+        width: 40px;
+        height: 40px;
+    }
+}

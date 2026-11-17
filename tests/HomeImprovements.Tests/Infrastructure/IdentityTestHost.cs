@@ -57,7 +57,18 @@ public sealed class IdentityTestHost : IDisposable
     {
         var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", IsAdmin: false);
         var guard = new AdminGuard(new FakeCurrentUser(user));
-        return new CompletionService(DbFactory, guard, new SettingsService(DbFactory, guard, _settingsCache, Notifier), Time, Notifier);
+        return new CompletionService(DbFactory, guard, new SettingsService(DbFactory, guard, _settingsCache, Notifier), Time, Notifier,
+            NullLogger<CompletionService>.Instance);
+    }
+
+    /// <summary>The admin entry service acting as the given user. Null means nobody is signed in.</summary>
+    public EntryAdminService CreateEntryAdminService(string? actingUserId, bool cookieSaysAdmin = true)
+    {
+        var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", cookieSaysAdmin);
+        var guard = new AdminGuard(new FakeCurrentUser(user));
+        return new EntryAdminService(
+            DbFactory, guard, new SettingsService(DbFactory, guard, _settingsCache, Notifier), Time, Notifier,
+            NullLogger<EntryAdminService>.Instance);
     }
 
     /// <summary>The overview service acting as the given user. Null means nobody is signed in.</summary>
@@ -79,6 +90,27 @@ public sealed class IdentityTestHost : IDisposable
         db.Activities.Add(activity);
         await db.SaveChangesAsync();
         return activity.Id;
+    }
+
+    /// <summary>Adds an entry directly in the database, at exact times. Returns its id.</summary>
+    public async Task<int> AddEntryAsync(
+        string userId, int activityId, int storyPoints, DateTime completedAtUtc,
+        DateTime? createdAtUtc = null, bool changedByAdmin = false, string? modifiedByUserId = null)
+    {
+        await using var db = DbFactory.CreateDbContext();
+        var entry = new ActivityCompletion
+        {
+            UserId = userId,
+            ActivityId = activityId,
+            StoryPoints = storyPoints,
+            CompletedAtUtc = completedAtUtc,
+            CreatedAtUtc = createdAtUtc ?? completedAtUtc,
+            ModifiedAtUtc = changedByAdmin ? (createdAtUtc ?? completedAtUtc) : null,
+            ModifiedByUserId = changedByAdmin ? modifiedByUserId ?? userId : null,
+        };
+        db.ActivityCompletions.Add(entry);
+        await db.SaveChangesAsync();
+        return entry.Id;
     }
 
     /// <summary>Changes the settings row directly (and forgets what the settings service had cached).</summary>

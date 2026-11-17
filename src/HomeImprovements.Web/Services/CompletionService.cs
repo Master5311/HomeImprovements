@@ -32,7 +32,36 @@ public sealed record RecentCompletion(
     string ActivityName,
     string? Icon,
     int StoryPoints,
-    DateTime CompletedAtUtc);
+    DateTime CompletedAtUtc,
+    bool CanUndo);
+
+/// <summary>What to show on the history page. Everything is optional: no filter means all entries.</summary>
+public sealed record HistoryFilter(IReadOnlyCollection<int>? ActivityIds = null, DateOnly? From = null, DateOnly? To = null)
+{
+    public bool IsEmpty => (ActivityIds is null || ActivityIds.Count == 0) && From is null && To is null;
+}
+
+public sealed record HistoryEntry(
+    int Id,
+    string ActivityName,
+    string? Icon,
+    int StoryPoints,
+    DateTime CompletedAtUtc,
+    bool CanUndo,
+    bool ChangedByAdmin);
+
+/// <summary>One week of the history. <see cref="WeekPoints"/> is the whole week (as in the overview), <see cref="ShownPoints"/> only the entries that pass the filter.</summary>
+public sealed record HistoryWeek(WeekRange Week, int WeekPoints, int ShownPoints, IReadOnlyList<HistoryEntry> Entries);
+
+/// <summary>A page of the history: some weeks, newest first. Pass <see cref="NextBeforeUtc"/> to get the next (older) page.</summary>
+public sealed record HistoryPage(
+    IReadOnlyList<HistoryWeek> Weeks,
+    int WeeklyLimit,
+    bool HasMore,
+    DateTime? NextBeforeUtc,
+    string TimeZoneId);
+
+public sealed record ActivityChoiceForHistory(int Id, string Name);
 
 /// <summary>
 /// Recording that a member finished an activity. The member is always the signed-in user, never a parameter.
@@ -44,12 +73,17 @@ public sealed class CompletionService(
     AdminGuard guard,
     SettingsService settings,
     TimeProvider time,
-    OverviewNotifier notifier)
+    OverviewNotifier notifier,
+    ILogger<CompletionService> logger)
 {
     /// <summary>The same entry saved again within this many seconds is taken for an accidental double submit.</summary>
     public const int DoubleSubmitSeconds = 10;
 
     public const string OutsideWeekMessage = "Činnost lze zaznamenat jen pro dny aktuálního týdne.";
+
+    public const string NotUndoableTodayMessage = "Záznam lze zrušit jen v den, kdy byl zapsán.";
+
+    public const string NotUndoableAdminMessage = "Záznam upravil správce, proto ho už nelze zrušit.";
 
     public async Task<RecordingContext> GetRecordingContextAsync(CancellationToken ct = default)
     {
@@ -126,17 +160,201 @@ public sealed class CompletionService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var userId = await guard.RequireActiveUserAsync(db, ct);
+        var app = await settings.GetAsync(ct);
+        var now = time.GetUtcNow();
 
-        return await db.ActivityCompletions
+        var rows = await db.ActivityCompletions
             .AsNoTracking()
             .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.CreatedAtUtc)
             .ThenByDescending(c => c.Id)
             .Take(Math.Clamp(count, 1, 50))
-            .Select(c => new RecentCompletion(c.Id, c.Activity.Name, c.Activity.Icon, c.StoryPoints, c.CompletedAtUtc))
+            .Select(c => new
+            {
+                c.Id,
+                c.Activity.Name,
+                c.Activity.Icon,
+                c.StoryPoints,
+                c.CompletedAtUtc,
+                c.CreatedAtUtc,
+                ChangedByAdmin = c.ModifiedAtUtc != null,
+            })
             .ToListAsync(ct);
+
+        return [.. rows.Select(r => new RecentCompletion(
+            r.Id, r.Name, r.Icon, r.StoryPoints, r.CompletedAtUtc, CanUndo(r.CreatedAtUtc, r.ChangedByAdmin, now, app.TimeZoneId)))];
     }
 
+    /// <summary>
+    /// Takes back one of the signed-in user's own entries. Allowed on the day it was <i>recorded</i> (in the household's
+    /// time zone), whichever day it is for, so an entry backdated to Monday can still be undone today. An entry an admin
+    /// has changed can't be undone by its owner. Anything that isn't the user's own is reported as not found.
+    /// </summary>
+    public async Task UndoAsync(int completionId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var userId = await guard.RequireActiveUserAsync(db, ct);
+
+        var entry = await db.ActivityCompletions
+            .Include(c => c.Activity)
+            .FirstOrDefaultAsync(c => c.Id == completionId && c.UserId == userId, ct)
+            ?? throw new DomainException("Záznam nebyl nalezen.");
+
+        var app = await settings.GetAsync(ct);
+        var now = time.GetUtcNow();
+
+        if (entry.ModifiedAtUtc is not null)
+        {
+            throw new DomainException(NotUndoableAdminMessage);
+        }
+
+        if (!CanUndo(entry.CreatedAtUtc, changedByAdmin: false, now, app.TimeZoneId))
+        {
+            throw new DomainException(NotUndoableTodayMessage);
+        }
+
+        db.ActivityCompletions.Remove(entry);
+        await db.SaveChangesAsync(ct);
+
+        logger.LogInformation(
+            "User {UserId} undid entry {EntryId} ({Activity}, {Points} SP, for {CompletedAtUtc:u}).",
+            userId, completionId, entry.Activity.Name, entry.StoryPoints, entry.CompletedAtUtc);
+        notifier.NotifyChanged();
+    }
+
+    /// <summary>The undo rule: the entry was recorded today (local date) and no admin has touched it.</summary>
+    public static bool CanUndo(DateTime createdAtUtc, bool changedByAdmin, DateTimeOffset now, string timeZoneId) =>
+        !changedByAdmin
+        && WeekCalculator.LocalDate(new DateTimeOffset(DateTime.SpecifyKind(createdAtUtc, DateTimeKind.Utc)), timeZoneId)
+           == WeekCalculator.LocalDate(now, timeZoneId);
+
+    /// <summary>
+    /// The signed-in user's own entries grouped by week, newest week first. Only weeks that have matching entries appear.
+    /// Pass the previous page's <see cref="HistoryPage.NextBeforeUtc"/> as <paramref name="beforeUtc"/> to continue further back.
+    /// </summary>
+    public async Task<HistoryPage> GetMyHistoryAsync(
+        HistoryFilter? filter = null, DateTime? beforeUtc = null, int weeks = 4, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var userId = await guard.RequireActiveUserAsync(db, ct);
+        var app = await settings.GetAsync(ct);
+        var tz = app.TimeZoneId;
+        var now = time.GetUtcNow();
+        weeks = Math.Clamp(weeks, 1, 26);
+        filter ??= new HistoryFilter();
+
+        var query = db.ActivityCompletions.AsNoTracking().Where(c => c.UserId == userId);
+
+        if (filter.ActivityIds is { Count: > 0 } activityIds)
+        {
+            query = query.Where(c => activityIds.Contains(c.ActivityId));
+        }
+
+        if (filter.From is { } from)
+        {
+            var fromUtc = WeekCalculator.LocalToUtc(from.ToDateTime(TimeOnly.MinValue), tz);
+            query = query.Where(c => c.CompletedAtUtc >= fromUtc);
+        }
+
+        if (filter.To is { } to)
+        {
+            var toUtc = WeekCalculator.LocalToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue), tz); // the whole last day
+            query = query.Where(c => c.CompletedAtUtc < toUtc);
+        }
+
+        if (beforeUtc is { } before)
+        {
+            query = query.Where(c => c.CompletedAtUtc < before);
+        }
+
+        var rows = await query
+            .OrderByDescending(c => c.CompletedAtUtc)
+            .ThenByDescending(c => c.Id)
+            .Select(c => new
+            {
+                c.Id,
+                c.Activity.Name,
+                c.Activity.Icon,
+                c.StoryPoints,
+                c.CompletedAtUtc,
+                c.CreatedAtUtc,
+                ChangedByAdmin = c.ModifiedAtUtc != null,
+            })
+            .ToListAsync(ct);
+
+        // Group by the week of each entry, in the household's time zone.
+        var weekCache = new Dictionary<DateOnly, WeekRange>();
+        WeekRange WeekOf(DateTime utc)
+        {
+            var day = WeekCalculator.LocalDate(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), tz);
+            var monday = day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+            if (!weekCache.TryGetValue(monday, out var week))
+            {
+                week = WeekCalculator.GetWeekOf(monday, tz);
+                weekCache[monday] = week;
+            }
+
+            return week;
+        }
+
+        var grouped = rows
+            .GroupBy(r => WeekOf(r.CompletedAtUtc).StartDate)
+            .OrderByDescending(g => g.Key)
+            .ToList();
+
+        var taken = grouped.Take(weeks).ToList();
+        var hasMore = grouped.Count > taken.Count;
+
+        // The whole week's points (not only what passes the filter), for the comparison with the limit.
+        var totals = new Dictionary<DateOnly, int>();
+        if (taken.Count > 0)
+        {
+            var oldest = WeekCalculator.GetWeekOf(taken[^1].Key, tz);
+            var newest = WeekCalculator.GetWeekOf(taken[0].Key, tz);
+            var all = await db.ActivityCompletions
+                .AsNoTracking()
+                .Where(c => c.UserId == userId && c.CompletedAtUtc >= oldest.StartUtc && c.CompletedAtUtc < newest.EndUtc)
+                .Select(c => new { c.StoryPoints, c.CompletedAtUtc })
+                .ToListAsync(ct);
+
+            foreach (var group in all.GroupBy(c => WeekOf(c.CompletedAtUtc).StartDate))
+            {
+                totals[group.Key] = group.Sum(c => c.StoryPoints);
+            }
+        }
+
+        var result = taken
+            .Select(g =>
+            {
+                var entries = g
+                    .Select(r => new HistoryEntry(
+                        r.Id, r.Name, r.Icon, r.StoryPoints, r.CompletedAtUtc,
+                        CanUndo(r.CreatedAtUtc, r.ChangedByAdmin, now, tz), r.ChangedByAdmin))
+                    .ToList();
+
+                return new HistoryWeek(weekCache[g.Key], totals.GetValueOrDefault(g.Key), entries.Sum(e => e.StoryPoints), entries);
+            })
+            .ToList();
+
+        return new HistoryPage(result, app.WeeklyLimitStoryPoints, hasMore, hasMore ? result[^1].Week.StartUtc : null, tz);
+    }
+
+    /// <summary>The activities the signed-in user has entries for, for the filter on the history page.</summary>
+    public async Task<IReadOnlyList<ActivityChoiceForHistory>> GetMyActivityChoicesAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var userId = await guard.RequireActiveUserAsync(db, ct);
+
+        var rows = await db.ActivityCompletions
+            .AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .Select(c => new ActivityChoiceForHistory(c.ActivityId, c.Activity.Name))
+            .Distinct()
+            .ToListAsync(ct);
+
+        var czech = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
+        return [.. rows.OrderBy(r => r.Name, czech)];
+    }
     // ---- helpers ----
 
     /// <summary>

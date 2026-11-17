@@ -1,7 +1,7 @@
 namespace HomeImprovements.Web.Domain;
 
 /// <summary>A record that a user finished an activity.</summary>
-public class ActivityCompletion
+public class ActivityCompletion : IVersioned
 {
     public int Id { get; set; }
 
@@ -27,4 +27,7 @@ public class ActivityCompletion
     /// <summary>The admin who last edited the entry.</summary>
     public string? ModifiedByUserId { get; set; }
     public ApplicationUser? ModifiedByUser { get; set; }
+
+    /// <summary>Changes on every save, so two admins editing at once are noticed. See <see cref="IVersioned"/>.</summary>
+    public Guid Version { get; set; }
 }

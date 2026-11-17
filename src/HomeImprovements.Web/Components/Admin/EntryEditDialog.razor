@@ -1,0 +1,193 @@
+@using HomeImprovements.Web.Ui
+
+@inject EntryAdminService EntryAdmin
+@inject TimeProvider Time
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6" Class="hi-dialog-title">
+            <MudIcon Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.AddCircle)" Color="Color.Primary" />
+            @(IsEdit ? "Upravit záznam" : "Přidat záznam")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3">@_error</MudAlert>
+        }
+
+        @if (IsEdit)
+        {
+            <MudText Typo="Typo.caption" Class="hi-muted mb-3" Style="display:block">
+                Zapsáno @DateTimeDisplay.FormatDateTime(Entry!.CreatedAtUtc, TimeZoneId)
+                @if (Entry.ModifiedAtUtc is { } modified)
+                {
+                    <text>, naposledy upraveno @DateTimeDisplay.FormatDateTime(modified, TimeZoneId)@(Entry.ModifiedByName is null ? "" : $" ({Entry.ModifiedByName})")</text>
+                }
+            </MudText>
+        }
+
+        <MudForm @ref="_form">
+            <MudSelect T="string" @bind-Value="_userId" Label="Uživatel" Variant="Variant.Outlined" Class="mb-3"
+                       Required="true" RequiredError="Vyberte uživatele.">
+                @foreach (var user in Choices.Users)
+                {
+                    @* A deactivated member can keep what they have, but nothing new is assigned to them. *@
+                    <MudSelectItem T="string" Value="@user.Id" Disabled="@(!user.IsActive && user.Id != Entry?.UserId)">
+                        @user.Name@(user.IsActive ? "" : " (neaktivní)")
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSelect T="int" Value="_activityId" ValueChanged="OnActivityChanged" Label="Činnost" Variant="Variant.Outlined" Class="mb-3"
+                       Required="true" RequiredError="Vyberte činnost.">
+                @foreach (var activity in Choices.Activities)
+                {
+                    <MudSelectItem T="int" Value="@activity.Id">
+                        @activity.Name (@activity.StoryPoints SP)@(activity.IsActive ? "" : " (neaktivní)")
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            <div class="hi-points-row mb-3">
+                <MudNumericField T="int" @bind-Value="_points" Label="Body (SP)" Variant="Variant.Outlined"
+                                 Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Star"
+                                 Validation="@((Func<int, string?>)PointsRule)" />
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Replay" OnClick="TakePointsFromActivity"
+                           Disabled="@(SelectedActivity is null)">
+                    Převzít body z činnosti
+                </MudButton>
+            </div>
+
+            <div class="hi-when-row mb-2">
+                <MudDatePicker DateFormat="d. M. yyyy" @bind-Date="_date" Label="Datum" Variant="Variant.Outlined" Editable="true"
+                               Required="true" RequiredError="Zadejte datum." MaxDate="@Today"
+                               FirstDayOfWeek="DayOfWeek.Monday" ShowWeekNumbers="true" />
+                <MudTimePicker @bind-Time="_time" Label="Čas" Variant="Variant.Outlined" Editable="true"
+                               Required="true" RequiredError="Zadejte čas." />
+            </div>
+        </MudForm>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel">Zrušit</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+                   StartIcon="@(_saving ? Icons.Material.Filled.HourglassTop : Icons.Material.Filled.Save)">
+            Uložit
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm? _form;
+    private string? _userId;
+    private int _activityId;
+    private int _points = 1;
+    private DateTime? _date;
+    private TimeSpan? _time;
+    private bool _saving;
+    private string? _error;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The entry to edit, or null to add a new one.</summary>
+    [Parameter]
+    public AdminEntry? Entry { get; set; }
+
+    [Parameter, EditorRequired]
+    public EntryChoices Choices { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string TimeZoneId { get; set; } = AppSettings.DefaultTimeZoneId;
+
+
+    /// <summary>The member to preselect when adding (the one the list is filtered by).</summary>
+    [Parameter]
+    public string? SuggestedUserId { get; set; }
+
+    private bool IsEdit => Entry is not null;
+
+    private DateTime Today => WeekCalculator.LocalDate(Time.GetUtcNow(), TimeZoneId).ToDateTime(TimeOnly.MinValue);
+
+    private ActivityChoice? SelectedActivity => Choices.Activities.FirstOrDefault(a => a.Id == _activityId);
+
+    protected override void OnInitialized()
+    {
+        if (Entry is not null)
+        {
+            _userId = Entry.UserId;
+            _activityId = Entry.ActivityId;
+            _points = Entry.StoryPoints;
+            var local = DateTimeDisplay.ToLocal(Entry.CompletedAtUtc, TimeZoneId);
+            _date = local.Date;
+            _time = new TimeSpan(local.Hour, local.Minute, 0);
+            return;
+        }
+
+        _userId = SuggestedUserId;
+        var now = DateTimeDisplay.ToLocal(Time.GetUtcNow().UtcDateTime, TimeZoneId);
+        _date = now.Date;
+        _time = new TimeSpan(now.Hour, now.Minute, 0);
+    }
+
+    /// <summary>When adding, choosing an activity suggests its points. When editing, the points are left alone (there is a button for it).</summary>
+    private void OnActivityChanged(int activityId)
+    {
+        _activityId = activityId;
+        if (!IsEdit && SelectedActivity is { } activity)
+        {
+            _points = activity.StoryPoints;
+        }
+    }
+
+    private void TakePointsFromActivity()
+    {
+        if (SelectedActivity is { } activity)
+        {
+            _points = activity.StoryPoints;
+        }
+    }
+
+    private static string? PointsRule(int value) =>
+        value is >= Activity.MinStoryPoints and <= Activity.MaxStoryPoints
+            ? null
+            : $"Body musí být celé číslo od {Activity.MinStoryPoints} do {Activity.MaxStoryPoints}.";
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+        {
+            return; // the button stays enabled (a disabled button would drop keyboard focus), so guard here
+        }
+
+        _error = null;
+        await _form!.ValidateAsync();
+        if (!_form.IsValid || _userId is null || _date is null || _time is null)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var local = DateTime.SpecifyKind(_date.Value.Date + _time.Value, DateTimeKind.Unspecified);
+            var saved = Entry is null
+                ? await EntryAdmin.AddAsync(new SaveEntryRequest(_userId, _activityId, _points, local))
+                : await EntryAdmin.UpdateAsync(Entry.Id, new SaveEntryRequest(_userId, _activityId, _points, local, Entry.Version));
+
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            _error = ex.Message; // Czech, written for the user
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

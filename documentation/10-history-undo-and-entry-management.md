@@ -54,8 +54,17 @@
 - Unit tests for the undo rules (same day, owner only, around midnight and DST).
 
 ## Acceptance criteria
-- [ ] Users can open any past week in the overview and see the correct totals.
-- [ ] A user can undo their own entry from today, and can't undo yesterday's entry or another user's entry (also when the API or service is called directly).
-- [ ] The admin can change an entry's activity, SP, user and date, and the weekly totals update.
-- [ ] The admin can delete any entry.
-- [ ] Edited entries show the "Upraveno" indicator in the admin view.
+- [x] Users can open any past week in the overview and see the correct totals.
+- [x] A user can undo their own entry from today, and can't undo yesterday's entry or another user's entry (also when the API or service is called directly).
+- [x] The admin can change an entry's activity, SP, user and date, and the weekly totals update.
+- [x] The admin can delete any entry.
+- [x] Edited entries show the "Upraveno" indicator in the admin view.
+
+## Implementation notes (done)
+- **Undo**: `CompletionService.UndoAsync` – only your own entry, only on the local day it was recorded (a past-day entry recorded today can still be undone today) and only if no admin changed it. The record page offers a "Zpět" action in the success snackbar (no question) and an undo button in the recent list (with confirmation). `/historie` has the same button.
+- **History** (`/historie`): four weeks per page, "Načíst další týdny" (the button stays and turns inactive with "To je celá historie", so keyboard focus is not lost), filter by activities and date range. The weekly total is always the whole week; with a filter the displayed sum is shown next to it.
+- **Overview**: the week can also be picked from a calendar ("Přejít na týden s datem"); a future date opens the current week.
+- **Admin entries** (`/admin/zaznamy`): filter, 20 per page, add / edit / delete, marks "Upraveno" and "Zpětně". Adding an entry also records who and when (so it shows "Upraveno"). An entry cannot be dated in the future or assigned to a deactivated user (unless they already own it).
+- **Concurrency** – deviation from the plan: instead of SQL `rowversion` the app uses its own `Version` (GUID) column stamped in `ApplicationDbContext.SaveChanges*` (`IVersioned`), because the SQLite-based unit tests cannot generate `rowversion`. Applied to entries and activities; a stale save shows "Záznam byl mezitím změněn nebo smazán, načtěte jej znovu." (activities: "Činnost byla mezitím změněna jiným správcem…"). Migration `AddVersionStamps` is applied automatically on the next development run.
+- Dates in all pickers are typed as `d. M. yyyy`.
+- Verified in a real browser (Edge, 1280 px and 360 px): 24 end-to-end checks incl. two simultaneous admins and live overview updates.

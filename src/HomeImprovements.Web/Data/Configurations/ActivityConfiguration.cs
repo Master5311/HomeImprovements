@@ -19,6 +19,7 @@ public class ActivityConfiguration : IEntityTypeConfiguration<Activity>
 
         builder.Property(a => a.Description).HasMaxLength(Activity.DescriptionMaxLength);
         builder.Property(a => a.Icon).HasMaxLength(Activity.IconMaxLength);
+        builder.Property(a => a.Version).IsConcurrencyToken();
         // IsActive defaults to true in C# (no DB default, see ApplicationUserConfiguration).
     }
 }

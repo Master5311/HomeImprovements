@@ -114,7 +114,7 @@
             var input = new ActivityInput(_name, _description, _storyPoints, _icon, _sortOrder, _isActive);
             var saved = Item is null
                 ? await Activities.CreateAsync(input)
-                : await Activities.UpdateAsync(Item.Id, input);
+                : await Activities.UpdateAsync(Item.Id, input, Item.Version);
 
             MudDialog.Close(DialogResult.Ok(saved));
         }

@@ -5,6 +5,7 @@
 @inject ActivityService ActivityApi
 @inject CompletionService CompletionApi
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 @inject TimeProvider Time
 
 <PageHeader Title="Zaznamenat činnost" Icon="@Icons.Material.Filled.AddTask" />
@@ -91,6 +92,14 @@ else
                             <span class="hi-activity-icon"><MudIcon Icon="@ActivityIcons.Get(entry.Icon).Svg" /></span>
                             <span class="hi-recent-name">@entry.ActivityName</span>
                             <StoryPointsChip Points="entry.StoryPoints" />
+                            @if (entry.CanUndo)
+                            {
+                                <MudTooltip Text="Zrušit záznam">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small"
+                                                   OnClick="() => UndoAfterAskingAsync(entry)"
+                                                   aria-label="@($"Zrušit záznam {entry.ActivityName}")" />
+                                </MudTooltip>
+                            }
                             <span class="hi-muted hi-recent-when">@DateTimeDisplay.FormatWhen(entry.CompletedAtUtc, Time.GetUtcNow(), _context.TimeZoneId)</span>
                         </li>
                     }
@@ -214,7 +223,15 @@ else
                 chosenDay == _context.Today
                     ? $"Zaznamenáno: {entry.ActivityName} (+{entry.StoryPoints} SP)"
                     : $"Zaznamenáno na {DateTimeDisplay.DayAfterNaPhrase(chosenDay)}: {entry.ActivityName} (+{entry.StoryPoints} SP)",
-                Severity.Success);
+                Severity.Success,
+                config =>
+                {
+                    // A mistake is fixed straight away, without a question.
+                    config.Action = "Zpět";
+                    config.ActionColor = Color.Inherit;
+                    config.OnClick = _ => UndoAsync(entry.Id, entry.ActivityName);
+                    config.VisibleStateDuration = 8000;
+                });
 
             if (result.LimitReachedNow)
             {
@@ -229,6 +246,38 @@ else
         finally
         {
             _saving = false;
+        }
+    }
+
+    /// <summary>The undo button in the list asks first (the entry may be older than the one just saved).</summary>
+    private async Task UndoAfterAskingAsync(RecentCompletion entry)
+    {
+        var confirmed = await Dialogs.ConfirmAsync(
+            "Zrušit záznam",
+            $"Opravdu zrušit záznam {entry.ActivityName} ({entry.StoryPoints} SP)?",
+            "Zrušit záznam",
+            danger: true);
+
+        if (confirmed)
+        {
+            await UndoAsync(entry.Id, entry.ActivityName);
+        }
+    }
+
+    private async Task UndoAsync(int entryId, string activityName)
+    {
+        try
+        {
+            await CompletionApi.UndoAsync(entryId);
+            await RefreshAsync(resetDay: false);
+            Snackbar.Add($"Záznam {activityName} byl zrušen.", Severity.Info);
+            // Called from the snackbar button, which is outside this component's event handling.
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            await RefreshAsync(resetDay: false);
         }
     }
 

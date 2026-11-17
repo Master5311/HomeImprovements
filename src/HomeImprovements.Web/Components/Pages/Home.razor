@@ -58,6 +58,11 @@ else
         <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.EmojiEvents" Variant="Variant.Outlined">
             Splnili: @_overview.MembersDone z @_overview.Members.Count
         </MudChip>
+
+        @* Jump to the week of any date (up to today). The calendar can show the week numbers. *@
+        <MudDatePicker DateFormat="d. M. yyyy" Label="Přejít na týden s datem" Variant="Variant.Outlined" Margin="Margin.Dense" Class="hi-jump"
+                       Date="_jumpDate" DateChanged="OnJumpDate" MaxDate="@TodayLocal" Editable="true"
+                       PickerVariant="PickerVariant.Dialog" FirstDayOfWeek="DayOfWeek.Monday" ShowWeekNumbers="true" />
     </div>
 
     @if (_overview.Members.Count == 0)
@@ -91,6 +96,10 @@ else
     private string? _meId;
     private readonly HashSet<string> _expanded = [];
     private bool _subscribed;
+    private DateTime? _jumpDate;
+
+    /// <summary>Today in the household's time zone, as the newest date the picker offers.</summary>
+    private DateTime? TodayLocal => _timeZoneId is null ? null : WeekCalculator.LocalDate(Time.GetUtcNow(), _timeZoneId).ToDateTime(TimeOnly.MinValue);
 
     private bool IsCurrentWeek => _overview is not null && _currentWeek is not null && _overview.Week.StartDate == _currentWeek.StartDate;
 
@@ -198,6 +207,19 @@ else
             Logger.LogWarning(ex, "The overview could not be refreshed.");
         }
     });
+
+    /// <summary>A date was picked: show that date's week (a date in the future means the current week).</summary>
+    private void OnJumpDate(DateTime? date)
+    {
+        _jumpDate = null; // the field stays empty, it only works as a way to jump
+        if (date is null)
+        {
+            return;
+        }
+
+        var week = WeekCalculator.GetWeekOf(DateOnly.FromDateTime(date.Value), _timeZoneId!);
+        GoTo(week.StartDate > _currentWeek!.StartDate ? _currentWeek : week);
+    }
 
     private void Toggle(string userId)
     {

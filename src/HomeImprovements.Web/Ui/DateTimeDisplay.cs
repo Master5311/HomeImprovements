@@ -21,6 +21,10 @@ public static class DateTimeDisplay
     public static string FormatDate(DateTime utc, string timeZoneId = AppSettings.DefaultTimeZoneId)
         => ToLocal(utc, timeZoneId).ToString("d. M. yyyy", Czech);
 
+    /// <summary>"16. 11. 2026 9:30" in local time.</summary>
+    public static string FormatDateTime(DateTime utc, string timeZoneId = AppSettings.DefaultTimeZoneId)
+        => ToLocal(utc, timeZoneId).ToString("d. M. yyyy H:mm", Czech);
+
     /// <summary>Short weekday, capitalised: "Po", "Út", "St"...</summary>
     public static string ShortDayName(DateOnly day)
     {

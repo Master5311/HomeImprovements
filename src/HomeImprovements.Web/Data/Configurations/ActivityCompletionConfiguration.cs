@@ -28,6 +28,8 @@ public class ActivityCompletionConfiguration : IEntityTypeConfiguration<Activity
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.Property(c => c.Version).IsConcurrencyToken();
+
         // Weekly range queries (overview) and per-user history.
         builder.HasIndex(c => c.CompletedAtUtc);
         builder.HasIndex(c => new { c.UserId, c.CompletedAtUtc });
