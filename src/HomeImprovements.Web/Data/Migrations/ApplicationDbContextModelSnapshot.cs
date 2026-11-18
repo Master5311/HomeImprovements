@@ -30,6 +30,9 @@ namespace HomeImprovements.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AssignedUserId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -61,8 +64,11 @@ namespace HomeImprovements.Web.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignedUserId");
+
                     b.HasIndex("Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[AssignedUserId] IS NULL");
 
                     b.ToTable("Activities", null, t =>
                         {
@@ -388,6 +394,16 @@ namespace HomeImprovements.Web.Data.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("HomeImprovements.Web.Domain.Activity", b =>
+                {
+                    b.HasOne("HomeImprovements.Web.Domain.ApplicationUser", "AssignedUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AssignedUser");
                 });
 
             modelBuilder.Entity("HomeImprovements.Web.Domain.ActivityCompletion", b =>

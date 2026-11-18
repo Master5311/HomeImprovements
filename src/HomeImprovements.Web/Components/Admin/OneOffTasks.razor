@@ -1,0 +1,154 @@
+@page "/admin/ukoly"
+
+@using HomeImprovements.Web.Ui
+
+@inject OneOffTaskService TaskApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Jednorázové úkoly" Icon="@Icons.Material.Filled.Assignment">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddCircle" OnClick="CreateAsync">
+            Nový úkol
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_items is null)
+{
+    <div class="hi-loading"><MudProgressCircular Indeterminate="true" aria-label="Načítám" /></div>
+}
+else if (_items.Count == 0)
+{
+    <EmptyState Icon="@Icons.Material.Filled.Assignment"
+                Title="Žádné jednorázové úkoly"
+                Text="Zadejte úkol konkrétnímu členovi rodiny. Uvidí ho nahoře v seznamu činností." />
+}
+else
+{
+    <MudPaper Elevation="1">
+        <ul class="hi-recent-list">
+            @foreach (var item in _items)
+            {
+                <li class="hi-recent-item @(item.IsCompleted ? "hi-inactive" : "")">
+                    <span class="hi-activity-icon"><MudIcon Icon="@ActivityIcons.Get(item.Icon).Svg" /></span>
+                    <span class="hi-recent-name">
+                        @item.Name
+                        <span class="hi-muted hi-small"> · @item.UserName</span>
+                    </span>
+                    <StoryPointsChip Points="item.StoryPoints" />
+                    @if (item.IsCompleted)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.CheckCircle">Splněno</MudChip>
+                    }
+                    else
+                    {
+                        <MudTooltip Text="Upravit">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => EditAsync(item)"
+                                           aria-label="@($"Upravit úkol {item.Name}")" />
+                        </MudTooltip>
+                        <MudTooltip Text="Smazat">
+                            <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => DeleteAsync(item)"
+                                           aria-label="@($"Smazat úkol {item.Name}")" />
+                        </MudTooltip>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                    {
+                        <span class="hi-entry-note hi-muted">@item.Description</span>
+                    }
+                </li>
+            }
+        </ul>
+    </MudPaper>
+}
+
+@code {
+    private IReadOnlyList<OneOffTaskItem>? _items;
+    private IReadOnlyList<UserChoice> _users = [];
+
+    private static readonly DialogOptions DialogOpts = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseButton = true,
+        CloseOnEscapeKey = true,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _items = await TaskApi.GetAllAsync();
+            _users = await TaskApi.GetUserChoicesAsync();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _items = [];
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        var parameters = new DialogParameters<OneOffTaskEditDialog> { { x => x.Users, _users } };
+        var dialog = await Dialogs.ShowAsync<OneOffTaskEditDialog>("Nový jednorázový úkol", parameters, DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: OneOffTaskItem created })
+        {
+            await LoadAsync();
+            Snackbar.Add($"Úkol {created.Name} byl zadán uživateli {created.UserName}.", Severity.Success);
+        }
+    }
+
+    private async Task EditAsync(OneOffTaskItem item)
+    {
+        var parameters = new DialogParameters<OneOffTaskEditDialog> { { x => x.Item, item }, { x => x.Users, _users } };
+        var dialog = await Dialogs.ShowAsync<OneOffTaskEditDialog>("Upravit úkol", parameters, DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: OneOffTaskItem updated })
+        {
+            await LoadAsync();
+            Snackbar.Add($"Úkol {updated.Name} byl uložen.", Severity.Success);
+        }
+    }
+
+    private async Task DeleteAsync(OneOffTaskItem item)
+    {
+        var confirmed = await Dialogs.ConfirmAsync(
+            "Smazat úkol",
+            $"Opravdu smazat úkol {item.Name} pro uživatele {item.UserName}?",
+            "Smazat",
+            danger: true);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        string message;
+        var severity = Severity.Success;
+        try
+        {
+            await TaskApi.DeleteAsync(item.Id, item.Version);
+            message = $"Úkol {item.Name} byl smazán.";
+        }
+        catch (Exception ex) when (ex is DomainException or UnauthorizedAccessException)
+        {
+            message = ex.Message;
+            severity = Severity.Error;
+        }
+
+        await LoadAsync();
+        Snackbar.Add(message, severity);
+    }
+}

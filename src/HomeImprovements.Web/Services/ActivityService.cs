@@ -18,7 +18,7 @@ public sealed record ActivityListItem(
     Guid Version);
 
 /// <summary>An activity as the record-activity dropdown needs it.</summary>
-public sealed record ActivityOption(int Id, string Name, int StoryPoints, string? Icon);
+public sealed record ActivityOption(int Id, string Name, int StoryPoints, string? Icon, bool IsOneOff = false, string? Description = null);
 
 /// <summary>The editable fields of an activity. A null <see cref="SortOrder"/> means "last" when creating and "unchanged" when editing.</summary>
 public sealed record ActivityInput(
@@ -57,6 +57,7 @@ public sealed class ActivityService(
 
         var rows = await db.Activities
             .AsNoTracking()
+            .Where(a => a.AssignedUserId == null)
             .Where(a => includeInactive || a.IsActive)
             .Select(a => new ActivityListItem(
                 a.Id, a.Name, a.Description, a.StoryPoints, a.Icon, a.IsActive, a.SortOrder, a.Completions.Count(), a.Version))
@@ -65,19 +66,29 @@ public sealed class ActivityService(
         return Ordered(rows, r => r.SortOrder, r => r.Name, r => r.Id);
     }
 
-    /// <summary>The active activities for the dropdown, for any signed-in user.</summary>
+    /// <summary>
+    /// The active activities for the dropdown, for any signed-in user. The user's own one-off tasks come first
+    /// (the oldest on top), then the regular activities.
+    /// </summary>
     public async Task<IReadOnlyList<ActivityOption>> GetActiveForSelectionAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        await guard.RequireActiveUserAsync(db, ct);
+        var userId = await guard.RequireActiveUserAsync(db, ct);
 
         var rows = await db.Activities
             .AsNoTracking()
-            .Where(a => a.IsActive)
+            .Where(a => a.IsActive && a.AssignedUserId == null)
             .Select(a => new { a.Id, a.Name, a.StoryPoints, a.Icon, a.SortOrder })
             .ToListAsync(ct);
 
-        return [.. Ordered(rows, r => r.SortOrder, r => r.Name, r => r.Id)
+        var oneOffs = await db.Activities
+            .AsNoTracking()
+            .Where(a => a.IsActive && a.AssignedUserId == userId)
+            .OrderBy(a => a.CreatedAtUtc).ThenBy(a => a.Id)
+            .Select(a => new ActivityOption(a.Id, a.Name, a.StoryPoints, a.Icon, true, a.Description))
+            .ToListAsync(ct);
+
+        return [.. oneOffs, .. Ordered(rows, r => r.SortOrder, r => r.Name, r => r.Id)
             .Select(r => new ActivityOption(r.Id, r.Name, r.StoryPoints, r.Icon))];
     }
 
@@ -166,7 +177,7 @@ public sealed class ActivityService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await guard.RequireAdminAsync(db, ct);
 
-        var all = Ordered(await db.Activities.ToListAsync(ct), a => a.SortOrder, a => a.Name, a => a.Id).ToList();
+        var all = Ordered(await db.Activities.Where(a => a.AssignedUserId == null).ToListAsync(ct), a => a.SortOrder, a => a.Name, a => a.Id).ToList();
         var visible = includeInactive ? all : all.Where(a => a.IsActive).ToList();
 
         var index = visible.FindIndex(a => a.Id == id);
@@ -214,11 +225,11 @@ public sealed class ActivityService(
     // ---- helpers ----
 
     private static async Task<Activity> FindAsync(ApplicationDbContext db, int id, CancellationToken ct) =>
-        await db.Activities.FirstOrDefaultAsync(a => a.Id == id, ct)
+        await db.Activities.FirstOrDefaultAsync(a => a.Id == id && a.AssignedUserId == null, ct)
         ?? throw new DomainException("Činnost nebyla nalezena.");
 
     private static async Task<int> NextSortOrderAsync(ApplicationDbContext db, CancellationToken ct) =>
-        (await db.Activities.MaxAsync(a => (int?)a.SortOrder, ct) ?? 0) + SortOrderStep;
+        (await db.Activities.Where(a => a.AssignedUserId == null).MaxAsync(a => (int?)a.SortOrder, ct) ?? 0) + SortOrderStep;
 
     /// <summary>
     /// Names are unique ignoring case. Checked here, in memory, so it behaves the same in every database
@@ -227,7 +238,7 @@ public sealed class ActivityService(
     private static async Task EnsureNameIsFreeAsync(ApplicationDbContext db, string name, int? exceptId, CancellationToken ct)
     {
         var existing = await db.Activities
-            .Where(a => a.Id != exceptId)
+            .Where(a => a.Id != exceptId && a.AssignedUserId == null)
             .Select(a => a.Name)
             .ToListAsync(ct);
 
@@ -263,7 +274,7 @@ public sealed class ActivityService(
 
     private static DomainException DuplicateName(string name) => new($"Činnost „{name}“ už existuje.");
 
-    private static ActivityInput Validate(ActivityInput input)
+    internal static ActivityInput Validate(ActivityInput input)
     {
         var name = input.Name?.Trim() ?? string.Empty;
         if (name.Length == 0)

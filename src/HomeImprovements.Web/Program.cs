@@ -58,6 +58,7 @@ builder.Services.AddSingleton<OverviewNotifier>();
 builder.Services.AddScoped<OverviewService>();
 builder.Services.AddScoped<UserAdminService>();
 builder.Services.AddScoped<ActivityService>();
+builder.Services.AddScoped<OneOffTaskService>();
 
 builder.Services.AddHomeImprovementsIdentity();
 builder.Services.AddHomeImprovementsAuthorization();

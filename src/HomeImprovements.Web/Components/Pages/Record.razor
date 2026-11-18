@@ -284,7 +284,17 @@ else
     private RenderFragment OptionRow(ActivityOption option) =>
         @<div class="hi-option">
             <span class="hi-activity-icon hi-activity-icon-small"><MudIcon Icon="@ActivityIcons.Get(option.Icon).Svg" Size="Size.Small" /></span>
-            <span class="hi-option-name">@option.Name</span>
+            <span class="hi-option-name">
+                @option.Name
+                @if (option.IsOneOff)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Úkol pro tebe</MudChip>
+                }
+                @if (!string.IsNullOrWhiteSpace(option.Description) && option.IsOneOff)
+                {
+                    <span class="hi-muted hi-small" style="display:block">@option.Description</span>
+                }
+            </span>
             <StoryPointsChip Points="option.StoryPoints" />
         </div>;
 }

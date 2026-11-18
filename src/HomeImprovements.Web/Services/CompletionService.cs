@@ -113,8 +113,14 @@ public sealed class CompletionService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var userId = await guard.RequireActiveUserAsync(db, ct);
 
-        var activity = await db.Activities.AsNoTracking().FirstOrDefaultAsync(a => a.Id == activityId, ct)
+        // Tracked: a one-off task is switched off below, in the same save as the entry.
+        var activity = await db.Activities.FirstOrDefaultAsync(a => a.Id == activityId, ct)
             ?? throw new DomainException("Činnost nebyla nalezena.");
+        if (activity.AssignedUserId is not null && activity.AssignedUserId != userId)
+        {
+            throw new DomainException("Činnost nebyla nalezena."); // somebody else's one-off task
+        }
+
         if (!activity.IsActive)
         {
             throw new DomainException($"Činnost „{activity.Name}“ už není aktivní a nelze ji zaznamenat.");
@@ -145,7 +151,20 @@ public sealed class CompletionService(
             CreatedAtUtc = now.UtcDateTime,
         };
         db.ActivityCompletions.Add(completion);
-        await db.SaveChangesAsync(ct);
+        if (activity.IsOneOff)
+        {
+            activity.IsActive = false; // done: gone from the list, the entry stays in the history
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DomainException("Úkol byl mezitím změněn nebo smazán. Načtěte stránku znovu.");
+        }
+
         notifier.NotifyChanged(); // open overview pages update by themselves
 
         var pointsAfter = pointsBefore + activity.StoryPoints;
@@ -215,6 +234,11 @@ public sealed class CompletionService(
         }
 
         db.ActivityCompletions.Remove(entry);
+        if (entry.Activity.IsOneOff)
+        {
+            entry.Activity.IsActive = true; // the task is open again
+        }
+
         await db.SaveChangesAsync(ct);
 
         logger.LogInformation(

@@ -50,6 +50,12 @@ public sealed class IdentityTestHost : IDisposable
         return new ActivityService(DbFactory, new AdminGuard(new FakeCurrentUser(user)), Time);
     }
 
+    public OneOffTaskService CreateOneOffTaskService(string? actingUserId, bool cookieSaysAdmin = true)
+    {
+        var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", cookieSaysAdmin);
+        return new OneOffTaskService(DbFactory, new AdminGuard(new FakeCurrentUser(user)), Time);
+    }
+
     private readonly MemoryCache _settingsCache = new(new MemoryCacheOptions());
 
     /// <summary>The completion service acting as the given user. Null means nobody is signed in.</summary>

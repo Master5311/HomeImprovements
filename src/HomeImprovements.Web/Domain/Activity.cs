@@ -29,6 +29,15 @@ public class Activity : IVersioned
 
     public DateTime CreatedAtUtc { get; set; }
 
+    /// <summary>
+    /// Set for a one-off task: it belongs to this one member only and is not part of the regular list. It is deactivated
+    /// when the member completes it (the entry is then an ordinary one in the history) and active again if that is undone.
+    /// </summary>
+    public string? AssignedUserId { get; set; }
+    public ApplicationUser? AssignedUser { get; set; }
+
+    public bool IsOneOff => AssignedUserId is not null;
+
     /// <summary>Changes on every save, so two admins editing at once are noticed. See <see cref="IVersioned"/>.</summary>
     public Guid Version { get; set; }
 

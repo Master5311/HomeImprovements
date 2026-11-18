@@ -125,7 +125,9 @@ public sealed class EntryAdminService(
             .Select(u => new UserChoice(u.Id, u.DisplayName, u.IsActive))
             .ToListAsync(ct);
 
+        // A one-off task is only an option once it has been completed (so an existing entry of it can be edited).
         var activities = await db.Activities.AsNoTracking()
+            .Where(a => a.AssignedUserId == null || a.Completions.Any())
             .OrderBy(a => a.SortOrder).ThenBy(a => a.Id)
             .Select(a => new ActivityChoice(a.Id, a.Name, a.StoryPoints, a.IsActive))
             .ToListAsync(ct);
@@ -206,6 +208,14 @@ public sealed class EntryAdminService(
         var (userId, activityId, points, completedUtc) = (entry.UserId, entry.ActivityId, entry.StoryPoints, entry.CompletedAtUtc);
 
         db.ActivityCompletions.Remove(entry);
+
+        // Deleting the entry of a one-off task opens the task again.
+        var task = await db.Activities.FirstOrDefaultAsync(a => a.Id == activityId && a.AssignedUserId != null, ct);
+        if (task is not null)
+        {
+            task.IsActive = true;
+        }
+
         await SaveAsync(db, ct);
 
         logger.LogInformation(
