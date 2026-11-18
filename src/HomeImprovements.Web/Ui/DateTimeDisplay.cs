@@ -1,4 +1,5 @@
 using System.Globalization;
+using HomeImprovements.Web.Services;
 
 namespace HomeImprovements.Web.Ui;
 
@@ -13,7 +14,7 @@ public static class DateTimeDisplay
     /// <summary>Converts a UTC value to local time. Kind is ignored: the value is always treated as UTC.</summary>
     public static DateTime ToLocal(DateTime utc, string timeZoneId = AppSettings.DefaultTimeZoneId)
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        var zone = TimeZones.Find(timeZoneId);
         return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
     }
 

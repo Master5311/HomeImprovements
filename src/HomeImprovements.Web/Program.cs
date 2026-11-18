@@ -62,6 +62,15 @@ builder.Services.AddScoped<OneOffTaskService>();
 
 builder.Services.AddHomeImprovementsIdentity();
 builder.Services.AddHomeImprovementsAuthorization();
+
+// Temporary escape hatch for running over plain HTTP (e.g. before the certificate is in place): browsers drop a
+// Secure cookie received over HTTP, so nobody could sign in. Never enable this once HTTPS works.
+if (builder.Configuration.GetValue<bool>("Security:AllowInsecureCookies"))
+{
+    builder.Services.PostConfigure<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>(
+        IdentityConstants.ApplicationScheme,
+        options => options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
+}
 builder.Services.AddLoginRateLimiting();
 
 var app = builder.Build();

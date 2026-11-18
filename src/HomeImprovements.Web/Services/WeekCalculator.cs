@@ -31,7 +31,6 @@ public sealed record WeekRange(
 /// <summary>Weeks (Monday to Sunday, ISO numbering) in a time zone, correct across daylight saving changes.</summary>
 public static class WeekCalculator
 {
-    private static readonly ConcurrentDictionary<string, TimeZoneInfo> Zones = new();
 
     /// <summary>The week that contains the given moment.</summary>
     public static WeekRange GetWeek(DateTimeOffset now, string timeZoneId) =>
@@ -104,5 +103,5 @@ public static class WeekCalculator
     }
 
     private static TimeZoneInfo Zone(string timeZoneId) =>
-        Zones.GetOrAdd(timeZoneId, static id => TimeZoneInfo.FindSystemTimeZoneById(id));
+        TimeZones.Find(timeZoneId);
 }
