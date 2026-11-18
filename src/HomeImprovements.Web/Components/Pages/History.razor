@@ -98,6 +98,13 @@ else
                                     </MudTooltip>
                                 }
                                 <span class="hi-muted hi-recent-when">@DateTimeDisplay.FormatWhen(entry.CompletedAtUtc, Time.GetUtcNow(), _timeZoneId)</span>
+                                @if (!string.IsNullOrWhiteSpace(entry.Note))
+                                {
+                                    <span class="hi-entry-note hi-muted">
+                                        <MudIcon Icon="@Icons.Material.Filled.StickyNote2" Size="Size.Small" />
+                                        @entry.Note
+                                    </span>
+                                }
                             </li>
                         }
                     </ul>

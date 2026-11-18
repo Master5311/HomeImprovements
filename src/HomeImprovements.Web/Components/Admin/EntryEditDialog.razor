@@ -67,6 +67,9 @@
                 <MudTimePicker @bind-Time="_time" Label="Čas" Variant="Variant.Outlined" Editable="true"
                                Required="true" RequiredError="Zadejte čas." />
             </div>
+
+            <MudTextField T="string" @bind-Value="_note" Label="Poznámka (vidí ji i člen)" Variant="Variant.Outlined"
+                          MaxLength="@ActivityCompletion.NoteMaxLength" Counter="@ActivityCompletion.NoteMaxLength" Immediate="true" />
         </MudForm>
     </DialogContent>
 
@@ -86,6 +89,7 @@
     private int _points = 1;
     private DateTime? _date;
     private TimeSpan? _time;
+    private string? _note;
     private bool _saving;
     private string? _error;
 
@@ -120,6 +124,7 @@
             _userId = Entry.UserId;
             _activityId = Entry.ActivityId;
             _points = Entry.StoryPoints;
+            _note = Entry.Note;
             var local = DateTimeDisplay.ToLocal(Entry.CompletedAtUtc, TimeZoneId);
             _date = local.Date;
             _time = new TimeSpan(local.Hour, local.Minute, 0);
@@ -176,8 +181,8 @@
         {
             var local = DateTime.SpecifyKind(_date.Value.Date + _time.Value, DateTimeKind.Unspecified);
             var saved = Entry is null
-                ? await EntryAdmin.AddAsync(new SaveEntryRequest(_userId, _activityId, _points, local))
-                : await EntryAdmin.UpdateAsync(Entry.Id, new SaveEntryRequest(_userId, _activityId, _points, local, Entry.Version));
+                ? await EntryAdmin.AddAsync(new SaveEntryRequest(_userId, _activityId, _points, local, Note: _note))
+                : await EntryAdmin.UpdateAsync(Entry.Id, new SaveEntryRequest(_userId, _activityId, _points, local, Entry.Version, _note));
 
             MudDialog.Close(DialogResult.Ok(saved));
         }

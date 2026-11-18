@@ -603,6 +603,7 @@ h1:focus {
 
 .hi-recent-item {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: .75rem;
     padding: .75rem 1rem;
@@ -623,6 +624,18 @@ h1:focus {
 .hi-recent-when {
     font-size: .8125rem;
     white-space: nowrap;
+}
+
+/* The admin's note sits on its own line under the entry. */
+.hi-entry-note {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    padding-left: calc(40px + .75rem);
+    margin-top: -.5rem;
+    font-size: .8125rem;
+    overflow-wrap: anywhere;
 }
 
 @media (max-width: 599.98px) {

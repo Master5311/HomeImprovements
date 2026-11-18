@@ -93,6 +93,10 @@ namespace HomeImprovements.Web.Data.Migrations
                     b.Property<string>("ModifiedByUserId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("StoryPoints")
                         .HasColumnType("int");
 

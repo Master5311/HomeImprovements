@@ -28,6 +28,8 @@ public class ActivityCompletionConfiguration : IEntityTypeConfiguration<Activity
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.Property(c => c.Note).HasMaxLength(ActivityCompletion.NoteMaxLength);
+
         builder.Property(c => c.Version).IsConcurrencyToken();
 
         // Weekly range queries (overview) and per-user history.

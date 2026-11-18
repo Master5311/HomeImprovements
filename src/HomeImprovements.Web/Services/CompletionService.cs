@@ -48,7 +48,8 @@ public sealed record HistoryEntry(
     int StoryPoints,
     DateTime CompletedAtUtc,
     bool CanUndo,
-    bool ChangedByAdmin);
+    bool ChangedByAdmin,
+    string? Note = null);
 
 /// <summary>One week of the history. <see cref="WeekPoints"/> is the whole week (as in the overview), <see cref="ShownPoints"/> only the entries that pass the filter.</summary>
 public sealed record HistoryWeek(WeekRange Week, int WeekPoints, int ShownPoints, IReadOnlyList<HistoryEntry> Entries);
@@ -279,6 +280,7 @@ public sealed class CompletionService(
                 c.CompletedAtUtc,
                 c.CreatedAtUtc,
                 ChangedByAdmin = c.ModifiedAtUtc != null,
+                c.Note,
             })
             .ToListAsync(ct);
 
@@ -329,7 +331,7 @@ public sealed class CompletionService(
                 var entries = g
                     .Select(r => new HistoryEntry(
                         r.Id, r.Name, r.Icon, r.StoryPoints, r.CompletedAtUtc,
-                        CanUndo(r.CreatedAtUtc, r.ChangedByAdmin, now, tz), r.ChangedByAdmin))
+                        CanUndo(r.CreatedAtUtc, r.ChangedByAdmin, now, tz), r.ChangedByAdmin, r.Note))
                     .ToList();
 
                 return new HistoryWeek(weekCache[g.Key], totals.GetValueOrDefault(g.Key), entries.Sum(e => e.StoryPoints), entries);

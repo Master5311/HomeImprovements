@@ -23,7 +23,8 @@ public sealed record AdminEntry(
     DateTime? ModifiedAtUtc,
     string? ModifiedByName,
     bool IsBackdated,
-    Guid Version);
+    Guid Version,
+    string? Note = null);
 
 public sealed record EntryPage(IReadOnlyList<AdminEntry> Items, int Total, int Page, int PageSize)
 {
@@ -41,7 +42,7 @@ public sealed record EntryChoices(IReadOnlyList<UserChoice> Users, IReadOnlyList
 /// The values of an entry the admin saves. <see cref="CompletedLocal"/> is the wall-clock time in the household's time zone.
 /// <see cref="Version"/> is the one the admin saw (required when editing or deleting, null when adding).
 /// </summary>
-public sealed record SaveEntryRequest(string UserId, int ActivityId, int StoryPoints, DateTime CompletedLocal, Guid? Version = null);
+public sealed record SaveEntryRequest(string UserId, int ActivityId, int StoryPoints, DateTime CompletedLocal, Guid? Version = null, string? Note = null);
 
 /// <summary>
 /// The admin's view of all entries: find, add, correct and delete. Unlike a member, the admin may set any date in the past,
@@ -153,6 +154,7 @@ public sealed class EntryAdminService(
             CreatedAtUtc = now,
             ModifiedAtUtc = now,
             ModifiedByUserId = adminId,
+            Note = NormalizeNote(request.Note),
         };
         db.ActivityCompletions.Add(entry);
         await db.SaveChangesAsync(ct);
@@ -182,6 +184,7 @@ public sealed class EntryAdminService(
         entry.CompletedAtUtc = completedUtc;
         entry.ModifiedAtUtc = now;
         entry.ModifiedByUserId = adminId;
+        entry.Note = NormalizeNote(request.Note);
 
         await SaveAsync(db, ct);
 
@@ -246,6 +249,23 @@ public sealed class EntryAdminService(
         }
     }
 
+    /// <summary>Trims the note; blank means no note. Too long is refused.</summary>
+    private static string? NormalizeNote(string? note)
+    {
+        note = note?.Trim();
+        if (string.IsNullOrEmpty(note))
+        {
+            return null;
+        }
+
+        if (note.Length > ActivityCompletion.NoteMaxLength)
+        {
+            throw new DomainException($"Poznámka může mít nejvýše {ActivityCompletion.NoteMaxLength} znaků.");
+        }
+
+        return note;
+    }
+
     /// <summary>Checks the values and returns the time of the entry in UTC.</summary>
     private static async Task<DateTime> ValidateAsync(
         ApplicationDbContext db, SaveEntryRequest request, string? currentOwnerId, DateTime nowUtc, string timeZoneId, CancellationToken ct)
@@ -305,6 +325,7 @@ public sealed class EntryAdminService(
         public DateTime? ModifiedAtUtc { get; init; }
         public string? ModifiedByName { get; init; }
         public Guid Version { get; init; }
+        public string? Note { get; init; }
     }
 
     private static IQueryable<Row> Project(IQueryable<ActivityCompletion> query) =>
@@ -324,6 +345,7 @@ public sealed class EntryAdminService(
             ModifiedAtUtc = c.ModifiedAtUtc,
             ModifiedByName = c.ModifiedByUser == null ? null : c.ModifiedByUser.DisplayName,
             Version = c.Version,
+            Note = c.Note,
         });
 
     private static AdminEntry Map(Row r, string timeZoneId)
@@ -334,6 +356,7 @@ public sealed class EntryAdminService(
             r.Id, r.UserId, r.UserName, r.UserActive, r.ActivityId, r.ActivityName, r.ActivityIcon, r.ActivityActive,
             r.StoryPoints, r.CompletedAtUtc, r.CreatedAtUtc, r.ModifiedAtUtc, r.ModifiedByName,
             IsBackdated: LocalDay(r.CompletedAtUtc) != LocalDay(r.CreatedAtUtc),
-            r.Version);
+            r.Version,
+            r.Note);
     }
 }

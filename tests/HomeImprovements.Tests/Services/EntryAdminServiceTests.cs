@@ -202,6 +202,35 @@ public class EntryAdminServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TheNote_IsTrimmed_ShownToTheMember_AndCanBeCleared()
+    {
+        var (_, service) = await AdminAsync();
+        var jana = await _host.CreateUserAsync("jana@home.local", displayName: "Jana");
+        var vacuum = await _host.CreateActivityAsync("Vysávání", 3);
+
+        var added = await service.AddAsync(new SaveEntryRequest(jana.Id, vacuum, 3, Local(2026, 11, 16, 14, 30), Note: "  Pěkně vyluxováno  "));
+        Assert.Equal("Pěkně vyluxováno", added.Note);
+
+        var history = await _host.CreateCompletionService(jana.Id).GetMyHistoryAsync();
+        Assert.Equal("Pěkně vyluxováno", history.Weeks.Single().Entries.Single().Note);
+
+        var cleared = await service.UpdateAsync(added.Id, new SaveEntryRequest(jana.Id, vacuum, 3, Local(2026, 11, 16, 14, 30), added.Version, "   "));
+        Assert.Null(cleared.Note);
+    }
+
+    [Fact]
+    public async Task ANoteOver100Characters_IsRefused()
+    {
+        var (_, service) = await AdminAsync();
+        var jana = await _host.CreateUserAsync("jana@home.local");
+        var vacuum = await _host.CreateActivityAsync("Vysávání", 3);
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            service.AddAsync(new SaveEntryRequest(jana.Id, vacuum, 3, Local(2026, 11, 16, 14, 30), Note: new string('x', 101))));
+        await service.AddAsync(new SaveEntryRequest(jana.Id, vacuum, 3, Local(2026, 11, 16, 14, 30), Note: new string('x', 100)));
+    }
+
+    [Fact]
     public async Task AnAddedEntry_CountsInTheMembersWeek()
     {
         var (_, service) = await AdminAsync();

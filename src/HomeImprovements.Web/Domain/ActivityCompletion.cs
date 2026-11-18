@@ -28,6 +28,11 @@ public class ActivityCompletion : IVersioned
     public string? ModifiedByUserId { get; set; }
     public ApplicationUser? ModifiedByUser { get; set; }
 
+    public const int NoteMaxLength = 100;
+
+    /// <summary>An optional note from the admin, visible to the member in their history.</summary>
+    public string? Note { get; set; }
+
     /// <summary>Changes on every save, so two admins editing at once are noticed. See <see cref="IVersioned"/>.</summary>
     public Guid Version { get; set; }
 }
