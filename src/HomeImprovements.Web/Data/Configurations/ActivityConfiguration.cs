@@ -23,6 +23,11 @@ public class ActivityConfiguration : IEntityTypeConfiguration<Activity>
             .HasForeignKey(a => a.AssignedUserId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(a => a.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(a => a.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(a => a.Description).HasMaxLength(Activity.DescriptionMaxLength);
         builder.Property(a => a.Icon).HasMaxLength(Activity.IconMaxLength);
         builder.Property(a => a.Version).IsConcurrencyToken();

@@ -36,6 +36,10 @@ public class Activity : IVersioned
     public string? AssignedUserId { get; set; }
     public ApplicationUser? AssignedUser { get; set; }
 
+    /// <summary>Who set a one-off task (any member). Null for regular activities.</summary>
+    public string? CreatedByUserId { get; set; }
+    public ApplicationUser? CreatedByUser { get; set; }
+
     public bool IsOneOff => AssignedUserId is not null;
 
     /// <summary>Changes on every save, so two admins editing at once are noticed. See <see cref="IVersioned"/>.</summary>

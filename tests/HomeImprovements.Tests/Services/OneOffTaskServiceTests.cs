@@ -18,13 +18,31 @@ public class OneOffTaskServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OnlyAnAdmin_ManagesTasks()
+    public async Task AnyMember_CanSetATask_ButOnlyAnAdminListsEditsAndDeletes()
+    {
+        var jana = await _host.CreateUserAsync("jana@home.local", displayName: "Jana");
+        var petr = await _host.CreateUserAsync("petr@home.local");
+        var member = _host.CreateOneOffTaskService(jana.Id, cookieSaysAdmin: false);
+
+        Assert.Equal(2, (await member.GetUserChoicesAsync()).Count);
+        var task = await member.CreateAsync(new OneOffTaskInput(petr.Id, "Okna", null, 5, null));
+        Assert.Equal("Jana", task.CreatedByName);
+
+        var petrsOptions = await _host.CreateActivityService(petr.Id, false).GetActiveForSelectionAsync();
+        Assert.Equal("Jana", petrsOptions.Single().SetBy);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => member.GetAllAsync());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            member.UpdateAsync(task.Id, new OneOffTaskInput(petr.Id, "X", null, 1, null), task.Version));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => member.DeleteAsync(task.Id, task.Version));
+    }
+
+    [Fact]
+    public async Task NobodyIsSignedIn_CannotSetATask()
     {
         var jana = await _host.CreateUserAsync("jana@home.local");
-        var service = _host.CreateOneOffTaskService(jana.Id);
-
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.CreateAsync(new OneOffTaskInput(jana.Id, "Okna", null, 5, null)));
+            _host.CreateOneOffTaskService(null).CreateAsync(new OneOffTaskInput(jana.Id, "Okna", null, 5, null)));
     }
 
     [Fact]

@@ -1,0 +1,51 @@
+@page "/ukol"
+
+@using HomeImprovements.Web.Components.Admin
+
+@inject OneOffTaskService TaskApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Zadat úkol" Icon="@Icons.Material.Filled.Assignment" />
+
+<MudPaper Class="pa-4" Elevation="1">
+    <MudText Class="mb-3">
+        Jednorázový úkol uvidí vybraný člen rodiny nahoře v seznamu činností. Po splnění se mu body započítají jako u jiné činnosti.
+    </MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddCircle" OnClick="CreateAsync">
+        Nový úkol
+    </MudButton>
+</MudPaper>
+
+@code {
+    private static readonly DialogOptions DialogOpts = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseButton = true,
+        CloseOnEscapeKey = true,
+    };
+
+    private async Task CreateAsync()
+    {
+        IReadOnlyList<UserChoice> users;
+        try
+        {
+            users = await TaskApi.GetUserChoicesAsync();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return;
+        }
+
+        var parameters = new DialogParameters<OneOffTaskEditDialog> { { x => x.Users, users } };
+        var dialog = await Dialogs.ShowAsync<OneOffTaskEditDialog>("Nový jednorázový úkol", parameters, DialogOpts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: OneOffTaskItem created })
+        {
+            Snackbar.Add($"Úkol {created.Name} byl zadán uživateli {created.UserName}.", Severity.Success);
+        }
+    }
+}

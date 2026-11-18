@@ -18,7 +18,7 @@ public sealed record ActivityListItem(
     Guid Version);
 
 /// <summary>An activity as the record-activity dropdown needs it.</summary>
-public sealed record ActivityOption(int Id, string Name, int StoryPoints, string? Icon, bool IsOneOff = false, string? Description = null);
+public sealed record ActivityOption(int Id, string Name, int StoryPoints, string? Icon, bool IsOneOff = false, string? Description = null, string? SetBy = null);
 
 /// <summary>The editable fields of an activity. A null <see cref="SortOrder"/> means "last" when creating and "unchanged" when editing.</summary>
 public sealed record ActivityInput(
@@ -85,7 +85,8 @@ public sealed class ActivityService(
             .AsNoTracking()
             .Where(a => a.IsActive && a.AssignedUserId == userId)
             .OrderBy(a => a.CreatedAtUtc).ThenBy(a => a.Id)
-            .Select(a => new ActivityOption(a.Id, a.Name, a.StoryPoints, a.Icon, true, a.Description))
+            .Select(a => new ActivityOption(a.Id, a.Name, a.StoryPoints, a.Icon, true, a.Description,
+                a.CreatedByUser == null ? null : a.CreatedByUser.DisplayName))
             .ToListAsync(ct);
 
         return [.. oneOffs, .. Ordered(rows, r => r.SortOrder, r => r.Name, r => r.Id)

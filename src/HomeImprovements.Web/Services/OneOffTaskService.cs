@@ -9,6 +9,7 @@ public sealed record OneOffTaskItem(
     int Id,
     string UserId,
     string UserName,
+    string? CreatedByName,
     string Name,
     string? Description,
     int StoryPoints,
@@ -21,8 +22,9 @@ public sealed record OneOffTaskItem(
 public sealed record OneOffTaskInput(string UserId, string Name, string? Description, int StoryPoints, string? Icon);
 
 /// <summary>
-/// One-off tasks: a job for one member, set by an admin. The member sees it on top of the activities when recording,
-/// completing it records an ordinary entry (with the task's points) and takes it off the list. Admin only.
+/// One-off tasks: a job for one member, set by another member (or an admin). The member sees it on top of the activities when recording,
+/// completing it records an ordinary entry (with the task's points) and takes it off the list.
+/// Any member can set a task; listing, editing and deleting are for admins.
 /// A task is an <see cref="Activity"/> with an assigned user, so history and points work as for any other activity.
 /// </summary>
 public sealed class OneOffTaskService(
@@ -42,7 +44,7 @@ public sealed class OneOffTaskService(
             .AsNoTracking()
             .Where(a => a.AssignedUserId != null)
             .Select(a => new OneOffTaskItem(
-                a.Id, a.AssignedUserId!, a.AssignedUser!.DisplayName, a.Name, a.Description, a.StoryPoints, a.Icon,
+                a.Id, a.AssignedUserId!, a.AssignedUser!.DisplayName, a.CreatedByUser == null ? null : a.CreatedByUser.DisplayName, a.Name, a.Description, a.StoryPoints, a.Icon,
                 a.CreatedAtUtc, a.Completions.Any(), a.Version))
             .ToListAsync(ct);
 
@@ -50,11 +52,11 @@ public sealed class OneOffTaskService(
                 .. rows.Where(r => r.IsCompleted).OrderByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.Id)];
     }
 
-    /// <summary>The active members a task can be given to.</summary>
+    /// <summary>The active members a task can be given to. Open to every signed-in user.</summary>
     public async Task<IReadOnlyList<UserChoice>> GetUserChoicesAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        await guard.RequireAdminAsync(db, ct);
+        await guard.RequireActiveUserAsync(db, ct);
 
         var users = await db.Users.AsNoTracking()
             .Where(u => u.IsActive)
@@ -64,10 +66,11 @@ public sealed class OneOffTaskService(
         return [.. users.OrderBy(u => u.Name, Czech)];
     }
 
+    /// <summary>Any active member may set a task for any active member (or themselves).</summary>
     public async Task<OneOffTaskItem> CreateAsync(OneOffTaskInput input, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        await guard.RequireAdminAsync(db, ct);
+        var creatorId = await guard.RequireActiveUserAsync(db, ct);
 
         var clean = Validate(input);
         await EnsureUserAsync(db, clean.UserId, ct);
@@ -75,6 +78,7 @@ public sealed class OneOffTaskService(
         var task = new Activity
         {
             AssignedUserId = clean.UserId,
+            CreatedByUserId = creatorId,
             Name = clean.Name,
             Description = clean.Description,
             StoryPoints = clean.StoryPoints,
@@ -182,7 +186,7 @@ public sealed class OneOffTaskService(
         await db.Activities.AsNoTracking()
             .Where(a => a.Id == id)
             .Select(a => new OneOffTaskItem(
-                a.Id, a.AssignedUserId!, a.AssignedUser!.DisplayName, a.Name, a.Description, a.StoryPoints, a.Icon,
+                a.Id, a.AssignedUserId!, a.AssignedUser!.DisplayName, a.CreatedByUser == null ? null : a.CreatedByUser.DisplayName, a.Name, a.Description, a.StoryPoints, a.Icon,
                 a.CreatedAtUtc, a.Completions.Any(), a.Version))
             .SingleAsync(ct);
 

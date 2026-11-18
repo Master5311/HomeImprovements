@@ -290,9 +290,11 @@ else
                 {
                     <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Úkol pro tebe</MudChip>
                 }
-                @if (!string.IsNullOrWhiteSpace(option.Description) && option.IsOneOff)
+                @if (option.IsOneOff && (!string.IsNullOrWhiteSpace(option.Description) || option.SetBy is not null))
                 {
-                    <span class="hi-muted hi-small" style="display:block">@option.Description</span>
+                    <span class="hi-muted hi-small" style="display:block">
+                        @option.Description@(option.SetBy is null ? "" : $" (zadal/a {option.SetBy})")
+                    </span>
                 }
             </span>
             <StoryPointsChip Points="option.StoryPoints" />

@@ -34,7 +34,7 @@ else
                     <span class="hi-activity-icon"><MudIcon Icon="@ActivityIcons.Get(item.Icon).Svg" /></span>
                     <span class="hi-recent-name">
                         @item.Name
-                        <span class="hi-muted hi-small"> · @item.UserName</span>
+                        <span class="hi-muted hi-small"> · pro @item.UserName@(item.CreatedByName is null ? "" : $", zadal/a {item.CreatedByName}")</span>
                     </span>
                     <StoryPointsChip Points="item.StoryPoints" />
                     @if (item.IsCompleted)

@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace HomeImprovements.Web.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261118175750_AddOneOffTasks")]
+    [Migration("20261118180146_AddOneOffTasks")]
     partial class AddOneOffTasks
     {
         /// <inheritdoc />
@@ -38,6 +38,9 @@ namespace HomeImprovements.Web.Data.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
@@ -68,6 +71,8 @@ namespace HomeImprovements.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AssignedUserId");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("Name")
                         .IsUnique()
@@ -406,7 +411,14 @@ namespace HomeImprovements.Web.Data.Migrations
                         .HasForeignKey("AssignedUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("HomeImprovements.Web.Domain.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("AssignedUser");
+
+                    b.Navigation("CreatedByUser");
                 });
 
             modelBuilder.Entity("HomeImprovements.Web.Domain.ActivityCompletion", b =>
