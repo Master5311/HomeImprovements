@@ -4,6 +4,8 @@
 @using HomeImprovements.Web.Ui
 
 @inject OverviewService OverviewApi
+@inject OneOffTaskService TaskApi
+@inject IDialogService Dialogs
 @inject SettingsService SettingsApi
 @inject ICurrentUserService CurrentUser
 @inject OverviewNotifier Notifier
@@ -20,6 +22,53 @@
         </MudButton>
     </Actions>
 </PageHeader>
+
+@* Tasks I set that somebody has done. Each stays until I tap it (or its close icon). *@
+<div aria-live="polite">
+    @foreach (var notice in _notices)
+    {
+        <MudAlert @key="notice.TaskId" Severity="Severity.Success" Variant="Variant.Outlined" Class="hi-task-notice mb-3"
+                  Icon="@Icons.Material.Filled.TaskAlt" ShowCloseIcon="true"
+                  OnClick="() => AcknowledgeAsync(notice)" CloseIconClicked="() => AcknowledgeAsync(notice)">
+            <strong>@notice.DoneByName</strong> splnil/a úkol „@notice.TaskName“
+            <span class="hi-muted hi-small">· @DateTimeDisplay.FormatWhen(notice.CompletedAtUtc, Time.GetUtcNow(), _timeZoneId ?? AppSettings.DefaultTimeZoneId) · +@notice.StoryPoints SP</span>
+            <span class="hi-task-notice-hint hi-small">Klepnutím potvrdíte, že jste to viděli.</span>
+        </MudAlert>
+    }
+</div>
+
+@if (_myTasks.Count > 0)
+{
+    <MudPaper Elevation="1" Class="mb-4">
+        <MudText Typo="Typo.h6" Class="hi-section-title">
+            <MudIcon Icon="@Icons.Material.Filled.Assignment" Color="Color.Primary" />
+            Moje úkoly
+        </MudText>
+        <ul class="hi-recent-list">
+            @foreach (var task in _myTasks)
+            {
+                <li @key="task.Id" class="hi-task-item">
+                    <button type="button" class="hi-task-open" @onclick="() => OpenTaskAsync(task)" aria-label="@($"Zobrazit úkol {task.Name}")">
+                        <span class="hi-activity-icon"><MudIcon Icon="@ActivityIcons.Get(task.Icon).Svg" /></span>
+                        <span class="hi-recent-name">
+                            @task.Name
+                            @if (task.CreatedByName is not null)
+                            {
+                                <span class="hi-muted hi-small"> · zadal/a @task.CreatedByName</span>
+                            }
+                        </span>
+                        @if (task.ImageId is not null)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small" Class="hi-muted" title="Úkol má obrázek" />
+                        }
+                        <StoryPointsChip Points="task.StoryPoints" />
+                        <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Class="hi-muted" />
+                    </button>
+                </li>
+            }
+        </ul>
+    </MudPaper>
+}
 
 @if (_overview is null)
 {
@@ -91,6 +140,9 @@ else
     public string? WeekText { get; set; }
 
     private WeeklyOverview? _overview;
+    private IReadOnlyList<MyTask> _myTasks = [];
+    private IReadOnlyList<TaskDoneNotice> _notices = [];
+    private bool _tasksLoaded;
     private WeekRange? _currentWeek;
     private string? _timeZoneId;
     private string? _meId;
@@ -139,6 +191,57 @@ else
         }
 
         await LoadAsync(selected);
+
+        // The tasks don't depend on the week: loaded once, then refreshed by the notifier.
+        if (!_tasksLoaded)
+        {
+            _tasksLoaded = true;
+            await LoadTasksAsync();
+        }
+    }
+
+    private async Task LoadTasksAsync()
+    {
+        try
+        {
+            _myTasks = await TaskApi.GetMyOpenTasksAsync();
+            _notices = await TaskApi.GetDoneNoticesAsync();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _myTasks = [];
+            _notices = [];
+        }
+    }
+
+    private async Task OpenTaskAsync(MyTask task)
+    {
+        var parameters = new DialogParameters<TaskDetailDialog>
+        {
+            { x => x.Item, task },
+            { x => x.TimeZoneId, _timeZoneId ?? AppSettings.DefaultTimeZoneId },
+        };
+        await Dialogs.ShowAsync<TaskDetailDialog>(task.Name, parameters, new DialogOptions
+        {
+            MaxWidth = MaxWidth.Small,
+            FullWidth = true,
+            CloseButton = true,
+            CloseOnEscapeKey = true,
+        });
+    }
+
+    /// <summary>The author has seen the notice: it goes away at once, the database follows.</summary>
+    private async Task AcknowledgeAsync(TaskDoneNotice notice)
+    {
+        _notices = [.. _notices.Where(n => n.TaskId != notice.TaskId)];
+        try
+        {
+            await TaskApi.AcknowledgeDoneAsync(notice.TaskId);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 
     /// <summary>The week from the address (?rok=2026&amp;tyden=46), or the current week. A bad or future week is flagged.</summary>
@@ -196,6 +299,7 @@ else
 
             _currentWeek = WeekCalculator.GetWeek(Time.GetUtcNow(), _timeZoneId!);
             await LoadAsync(_overview.Week);
+            await LoadTasksAsync(); // a task set for me, or one I set being done
             StateHasChanged();
         }
         catch (ObjectDisposedException)

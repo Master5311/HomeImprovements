@@ -35,14 +35,19 @@
                              Min="@Activity.MinStoryPoints" Max="@Activity.MaxStoryPoints"
                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Star" />
 
-            <MudText Typo="Typo.subtitle2" Class="mb-1">Ikona</MudText>
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Obrázek (nepovinný)</MudText>
+            <TaskImagePicker ExistingImageUrl="@ExistingImageUrl"
+                             @bind-NewImage="_newImage" @bind-RemoveExisting="_removeImage"
+                             BusyChanged="busy => _imageBusy = busy" />
+
+            <MudText Typo="Typo.subtitle2" Class="mb-1 mt-4">Ikona</MudText>
             <IconPicker @bind-Value="_icon" />
         </MudForm>
     </DialogContent>
 
     <DialogActions>
         <MudButton OnClick="Cancel" Disabled="_saving">Zrušit</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_imageBusy"
                    StartIcon="@(_saving ? Icons.Material.Filled.HourglassTop : Icons.Material.Filled.Save)">
             Uložit
         </MudButton>
@@ -56,6 +61,9 @@
     private string? _description;
     private int _storyPoints = 1;
     private string? _icon;
+    private TaskImageUpload? _newImage;
+    private bool _removeImage;
+    private bool _imageBusy;
     private bool _saving;
     private string? _error;
 
@@ -70,6 +78,8 @@
     public IReadOnlyList<UserChoice> Users { get; set; } = [];
 
     private bool IsEdit => Item is not null;
+
+    private string? ExistingImageUrl => Item?.ImageId is int imageId ? TaskImageEndpoints.ViewUrl(Item.Id, imageId) : null;
 
     protected override void OnInitialized()
     {
@@ -90,7 +100,7 @@
 
     private async Task SaveAsync()
     {
-        if (_saving)
+        if (_saving || _imageBusy)
         {
             return;
         }
@@ -107,8 +117,8 @@
         {
             var input = new OneOffTaskInput(_userId, _name, _description, _storyPoints, _icon);
             var saved = Item is null
-                ? await Tasks.CreateAsync(input)
-                : await Tasks.UpdateAsync(Item.Id, input, Item.Version);
+                ? await Tasks.CreateAsync(input, _newImage)
+                : await Tasks.UpdateAsync(Item.Id, input, Item.Version, _newImage, _removeImage);
 
             MudDialog.Close(DialogResult.Ok(saved));
         }

@@ -112,4 +112,7 @@ app.MapRazorComponents<App>()
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
 
+// The pictures of one-off tasks (shown and downloaded from the dashboard).
+app.MapTaskImageEndpoints();
+
 app.Run();

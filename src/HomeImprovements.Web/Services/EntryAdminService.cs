@@ -214,6 +214,7 @@ public sealed class EntryAdminService(
         if (task is not null)
         {
             task.IsActive = true;
+            task.CompletionSeenAtUtc = null; // a later completion is announced to the author again
         }
 
         await SaveAsync(db, ct);

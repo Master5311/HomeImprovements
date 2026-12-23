@@ -53,7 +53,7 @@ public sealed class IdentityTestHost : IDisposable
     public OneOffTaskService CreateOneOffTaskService(string? actingUserId, bool cookieSaysAdmin = true)
     {
         var user = actingUserId is null ? null : new CurrentUser(actingUserId, "Test", cookieSaysAdmin);
-        return new OneOffTaskService(DbFactory, new AdminGuard(new FakeCurrentUser(user)), Time);
+        return new OneOffTaskService(DbFactory, new AdminGuard(new FakeCurrentUser(user)), Time, Notifier);
     }
 
     private readonly MemoryCache _settingsCache = new(new MemoryCacheOptions());

@@ -1037,3 +1037,155 @@ h1:focus {
         display: none !important;
     }
 }
+
+/* ---- One-off tasks: picture picker, dashboard list, detail, notices ---- */
+
+.hi-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* A <label> around a hidden file input, looking like an outlined MudButton. */
+.hi-file-button {
+    position: relative;
+    gap: .4rem;
+    cursor: pointer;
+}
+
+.hi-file-button:focus-within {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.hi-file-button.mud-disabled {
+    pointer-events: none;
+    opacity: .6;
+}
+
+/* "Vyfotit" only where there is a camera to open: phones and tablets. */
+.hi-only-touch {
+    display: none;
+}
+
+@media (pointer: coarse) {
+    .hi-only-touch {
+        display: inline-flex;
+    }
+}
+
+.hi-image-picker {
+    margin-bottom: .5rem;
+}
+
+.hi-image-preview img {
+    display: block;
+    max-width: 100%;
+    max-height: 240px;
+    margin-bottom: .5rem;
+    border-radius: 8px;
+    border: 1px solid var(--mud-palette-lines-default);
+}
+
+.hi-image-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.hi-section-title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem 1rem 0;
+}
+
+.hi-task-item + .hi-task-item {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+/* The whole row opens the task. */
+.hi-task-open {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    min-height: 56px;
+    padding: .75rem 1rem;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.hi-task-open:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.hi-task-open:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+.hi-task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-bottom: .75rem;
+}
+
+/* Plain text as it was typed: line breaks kept, long words wrapped. */
+.hi-task-description {
+    margin: 0 0 1rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.hi-task-image {
+    display: block;
+    padding: 0;
+    margin-bottom: .5rem;
+    background: none;
+    border: 0;
+    cursor: zoom-in;
+}
+
+.hi-task-image img {
+    display: block;
+    max-width: 100%;
+    max-height: 50vh;
+    border-radius: 8px;
+}
+
+.hi-task-image:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.hi-image-viewer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+
+.hi-image-viewer img {
+    max-width: 100%;
+    max-height: calc(100vh - 140px);
+    object-fit: contain;
+}
+
+.hi-task-notice {
+    cursor: pointer;
+}
+
+.hi-task-notice-hint {
+    display: block;
+    opacity: .8;
+}

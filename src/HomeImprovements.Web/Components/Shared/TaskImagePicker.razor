@@ -1,0 +1,203 @@
+@* Picks the one picture of a one-off task: from the disk (PC), the gallery or the camera (phone, tablet).
+   On a phone or tablet "Vybrat obrázek" already offers the camera and the gallery; "Vyfotit" opens the camera directly.
+   Photos are shrunk in the browser before they are sent, so a 12 MB photo arrives as a few hundred kB. *@
+
+<div class="hi-image-picker">
+    @if (_previewUrl is not null || ShownExistingUrl is not null)
+    {
+        <div class="hi-image-preview">
+            <img src="@(_previewUrl ?? ShownExistingUrl)" alt="Náhled obrázku k úkolu" />
+        </div>
+    }
+    else if (NewImage is not null)
+    {
+        @* The browser could not draw this format (e.g. HEIC on a PC), but the server knows it. *@
+        <MudText Class="hi-muted mb-2">Vybráno: @NewImage.FileName</MudText>
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-2">@_error</MudAlert>
+    }
+
+    <div class="hi-image-actions">
+        <label class="@ButtonClass(_busy)">
+            <InputFile OnChange="OnPickedAsync" accept="image/*" class="hi-visually-hidden" disabled="@_busy" />
+            <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small" />
+            @(HasImage ? "Změnit obrázek" : "Vybrat obrázek")
+        </label>
+
+        <label class="@(ButtonClass(_busy) + " hi-only-touch")">
+            <InputFile OnChange="OnPickedAsync" accept="image/*" capture="environment" class="hi-visually-hidden" disabled="@_busy" />
+            <MudIcon Icon="@Icons.Material.Filled.PhotoCamera" Size="Size.Small" />
+            Vyfotit
+        </label>
+
+        @if (HasImage && !_busy)
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteOutline" OnClick="RemoveAsync">
+                Odebrat
+            </MudButton>
+        }
+
+        @if (_busy)
+        {
+            <MudProgressCircular Indeterminate="true" Size="Size.Small" aria-label="Načítám obrázek" />
+        }
+    </div>
+</div>
+
+@code {
+    private const int PreviewDimension = 480;
+
+    private string? _previewUrl;
+    private string? _error;
+    private bool _busy;
+
+    /// <summary>The picture the task already has (when editing), or null.</summary>
+    [Parameter]
+    public string? ExistingImageUrl { get; set; }
+
+    /// <summary>The newly picked picture, or null.</summary>
+    [Parameter]
+    public TaskImageUpload? NewImage { get; set; }
+
+    [Parameter]
+    public EventCallback<TaskImageUpload?> NewImageChanged { get; set; }
+
+    /// <summary>True when the existing picture is to be removed.</summary>
+    [Parameter]
+    public bool RemoveExisting { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> RemoveExistingChanged { get; set; }
+
+    /// <summary>True while a picked file is being read; the dialog should not save meanwhile.</summary>
+    [Parameter]
+    public EventCallback<bool> BusyChanged { get; set; }
+
+    private string? ShownExistingUrl => NewImage is null && !RemoveExisting ? ExistingImageUrl : null;
+
+    private bool HasImage => NewImage is not null || ShownExistingUrl is not null;
+
+    private static string ButtonClass(bool busy) =>
+        "mud-button-root mud-button mud-button-outlined mud-button-outlined-primary mud-button-outlined-size-medium hi-file-button"
+        + (busy ? " mud-disabled" : "");
+
+    private async Task OnPickedAsync(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        await SetBusyAsync(true);
+        try
+        {
+            var (data, preview) = await ReadAsync(e.File);
+            if (TaskImageFormat.Detect(data) is null)
+            {
+                _error = TaskImageFormat.RefusedMessage;
+                return;
+            }
+
+            _previewUrl = preview;
+            await NewImageChanged.InvokeAsync(new TaskImageUpload(data, e.File.Name));
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException or TaskCanceledException)
+        {
+            _error = "Obrázek se nepodařilo načíst. Zkuste to prosím znovu.";
+        }
+        finally
+        {
+            await SetBusyAsync(false);
+        }
+    }
+
+    /// <summary>
+    /// The bytes to upload and a small preview. Photos are shrunk to <see cref="TaskImage.MaxDimension"/> px (PNG stays PNG,
+    /// so transparency survives). A GIF is kept as it is (it may be animated), and so is a picture the browser cannot draw.
+    /// </summary>
+    private static async Task<(byte[] Data, string? Preview)> ReadAsync(IBrowserFile file)
+    {
+        if (file.Size > TaskImage.MaxUploadBytes)
+        {
+            throw TooLarge(TaskImage.MaxUploadBytes);
+        }
+
+        var isPng = file.ContentType == "image/png";
+        var isGif = file.ContentType == "image/gif";
+
+        byte[]? data = null;
+        if (!isGif)
+        {
+            try
+            {
+                var shrunk = await file.RequestImageFileAsync(isPng ? "image/png" : "image/jpeg", TaskImage.MaxDimension, TaskImage.MaxDimension);
+                if (shrunk.Size <= TaskImage.MaxBytes && (shrunk.Size < file.Size || file.Size > TaskImage.MaxBytes))
+                {
+                    data = await ReadAllAsync(shrunk, TaskImage.MaxBytes);
+                }
+            }
+            catch (JSException)
+            {
+                // The browser cannot draw this format; the original is sent if it is small enough.
+            }
+        }
+
+        if (data is null)
+        {
+            if (file.Size > TaskImage.MaxBytes)
+            {
+                throw TooLarge(TaskImage.MaxBytes);
+            }
+
+            data = await ReadAllAsync(file, TaskImage.MaxBytes);
+        }
+
+        return (data, await PreviewAsync(file));
+    }
+
+    /// <summary>A small JPEG as a data: URL (allowed by the CSP), or null when the browser cannot draw the picture.</summary>
+    private static async Task<string?> PreviewAsync(IBrowserFile file)
+    {
+        try
+        {
+            var small = await file.RequestImageFileAsync("image/jpeg", PreviewDimension, PreviewDimension);
+            var bytes = await ReadAllAsync(small, TaskImage.MaxBytes);
+            return TaskImageFormat.Detect(bytes) is null ? null : $"data:image/jpeg;base64,{Convert.ToBase64String(bytes)}";
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<byte[]> ReadAllAsync(IBrowserFile file, long maxBytes)
+    {
+        await using var stream = file.OpenReadStream(maxBytes);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        return buffer.ToArray();
+    }
+
+    private static DomainException TooLarge(long maxBytes) =>
+        new($"Obrázek je příliš velký, nejvýše {maxBytes / (1024 * 1024)} MB.");
+
+    private async Task RemoveAsync()
+    {
+        _error = null;
+        _previewUrl = null;
+        await NewImageChanged.InvokeAsync(null);
+        if (ExistingImageUrl is not null)
+        {
+            await RemoveExistingChanged.InvokeAsync(true);
+        }
+    }
+
+    private async Task SetBusyAsync(bool busy)
+    {
+        _busy = busy;
+        await BusyChanged.InvokeAsync(busy);
+    }
+}

@@ -237,6 +237,7 @@ public sealed class CompletionService(
         if (entry.Activity.IsOneOff)
         {
             entry.Activity.IsActive = true; // the task is open again
+            entry.Activity.CompletionSeenAtUtc = null; // a later completion is announced to the author again
         }
 
         await db.SaveChangesAsync(ct);

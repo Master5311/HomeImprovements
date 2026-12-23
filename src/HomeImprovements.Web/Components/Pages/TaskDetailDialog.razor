@@ -1,0 +1,95 @@
+@using HomeImprovements.Web.Ui
+
+@inject IDialogService Dialogs
+
+@* The detail of one of my open tasks, opened from the dashboard. *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6" Class="hi-dialog-title">
+            <span class="hi-activity-icon"><MudIcon Icon="@ActivityIcons.Get(Item.Icon).Svg" /></span>
+            @Item.Name
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        <div class="hi-task-meta">
+            <StoryPointsChip Points="Item.StoryPoints" />
+            @if (Item.CreatedByName is not null)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Person">
+                    Zadal/a @Item.CreatedByName
+                </MudChip>
+            }
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Event">
+                @DateTimeDisplay.FormatDate(Item.CreatedAtUtc, TimeZoneId)
+            </MudChip>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Item.Description))
+        {
+            <p class="hi-task-description">@Item.Description</p>
+        }
+        else
+        {
+            <p class="hi-muted">Úkol nemá popis.</p>
+        }
+
+        @if (Item.ImageId is int imageId)
+        {
+            <button type="button" class="hi-task-image" @onclick="OpenImageAsync" aria-label="Zobrazit obrázek celý">
+                <img src="@TaskImageEndpoints.ViewUrl(Item.Id, imageId)" alt="@($"Obrázek k úkolu {Item.Name}")" loading="lazy" />
+            </button>
+            <div class="hi-image-actions">
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ZoomIn" OnClick="OpenImageAsync">Zobrazit celý</MudButton>
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Download"
+                           Href="@TaskImageEndpoints.DownloadUrl(Item.Id, imageId)" UserAttributes="DownloadAttributes">
+                    Stáhnout
+                </MudButton>
+            </div>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Close">Zavřít</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddTask" Href="zaznam">
+            Zaznamenat splnění
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>A plain download: the router must not take the link over.</summary>
+    internal static readonly Dictionary<string, object> DownloadAttributes = new() { ["download"] = "", ["target"] = "_blank" };
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public MyTask Item { get; set; } = default!;
+
+    [Parameter]
+    public string TimeZoneId { get; set; } = AppSettings.DefaultTimeZoneId;
+
+    private void Close() => MudDialog.Close();
+
+    private async Task OpenImageAsync()
+    {
+        if (Item.ImageId is not int imageId)
+        {
+            return;
+        }
+
+        var parameters = new DialogParameters<TaskImageViewer>
+        {
+            { x => x.TaskId, Item.Id },
+            { x => x.ImageId, imageId },
+            { x => x.Title, Item.Name },
+        };
+        await Dialogs.ShowAsync<TaskImageViewer>(Item.Name, parameters, new DialogOptions
+        {
+            FullScreen = true,
+            CloseButton = true,
+            CloseOnEscapeKey = true,
+        });
+    }
+}

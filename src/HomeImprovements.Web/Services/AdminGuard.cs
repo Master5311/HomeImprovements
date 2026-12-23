@@ -28,17 +28,18 @@ public sealed class AdminGuard(ICurrentUserService currentUser)
     {
         var userId = await RequireActiveUserAsync(db, ct);
 
-        var isAdmin = await (
-            from userRole in db.UserRoles
-            join role in db.Roles on userRole.RoleId equals role.Id
-            where userRole.UserId == userId && role.Name == AppRoles.Admin
-            select userRole).AnyAsync(ct);
-
-        if (!isAdmin)
+        if (!await IsAdminAsync(db, userId, ct))
         {
             throw new UnauthorizedAccessException("Tuto operaci smí provést jen správce.");
         }
 
         return userId;
     }
+
+    /// <summary>Whether the user has the admin role (from the database). For checks that must not throw.</summary>
+    public static Task<bool> IsAdminAsync(ApplicationDbContext db, string userId, CancellationToken ct = default) =>
+        (from userRole in db.UserRoles
+         join role in db.Roles on userRole.RoleId equals role.Id
+         where userRole.UserId == userId && role.Name == AppRoles.Admin
+         select userRole).AnyAsync(ct);
 }

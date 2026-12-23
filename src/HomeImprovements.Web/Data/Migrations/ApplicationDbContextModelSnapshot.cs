@@ -33,6 +33,9 @@ namespace HomeImprovements.Web.Data.Migrations
                     b.Property<string>("AssignedUserId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime?>("CompletionSeenAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -247,6 +250,45 @@ namespace HomeImprovements.Web.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("HomeImprovements.Web.Domain.TaskImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityId")
+                        .IsUnique();
+
+                    b.ToTable("TaskImages", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -444,6 +486,17 @@ namespace HomeImprovements.Web.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("HomeImprovements.Web.Domain.TaskImage", b =>
+                {
+                    b.HasOne("HomeImprovements.Web.Domain.Activity", "Activity")
+                        .WithOne("Image")
+                        .HasForeignKey("HomeImprovements.Web.Domain.TaskImage", "ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Activity");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -549,6 +602,8 @@ namespace HomeImprovements.Web.Data.Migrations
             modelBuilder.Entity("HomeImprovements.Web.Domain.Activity", b =>
                 {
                     b.Navigation("Completions");
+
+                    b.Navigation("Image");
                 });
 
             modelBuilder.Entity("HomeImprovements.Web.Domain.ApplicationUser", b =>

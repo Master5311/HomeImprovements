@@ -42,6 +42,15 @@ public class Activity : IVersioned
 
     public bool IsOneOff => AssignedUserId is not null;
 
+    /// <summary>An optional picture of a one-off task.</summary>
+    public TaskImage? Image { get; set; }
+
+    /// <summary>
+    /// When the author of a one-off task acknowledged on the dashboard that it was done. Null while the notice is
+    /// still shown (or the task is open); cleared again when the completion is undone, so a new completion is announced again.
+    /// </summary>
+    public DateTime? CompletionSeenAtUtc { get; set; }
+
     /// <summary>Changes on every save, so two admins editing at once are noticed. See <see cref="IVersioned"/>.</summary>
     public Guid Version { get; set; }
 

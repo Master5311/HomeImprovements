@@ -8,6 +8,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<ActivityCompletion> ActivityCompletions => Set<ActivityCompletion>();
     public DbSet<AppSettings> AppSettings => Set<AppSettings>();
+    public DbSet<TaskImage> TaskImages => Set<TaskImage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

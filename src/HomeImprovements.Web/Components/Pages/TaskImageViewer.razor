@@ -1,0 +1,37 @@
+@* A task's picture over the whole screen, with a download and a link to the full-size original. *@
+<MudDialog ContentClass="hi-image-viewer-content">
+    <TitleContent>
+        <MudText Typo="Typo.h6" Class="hi-dialog-title">
+            <MudIcon Icon="@Icons.Material.Filled.Image" Color="Color.Primary" />
+            @Title
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        <div class="hi-image-viewer">
+            <img src="@TaskImageEndpoints.ViewUrl(TaskId, ImageId)" alt="@($"Obrázek k úkolu {Title}")" />
+        </div>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.OpenInNew"
+                   Href="@TaskImageEndpoints.ViewUrl(TaskId, ImageId)" Target="_blank">
+            Otevřít v nové kartě
+        </MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download"
+                   Href="@TaskImageEndpoints.DownloadUrl(TaskId, ImageId)" UserAttributes="TaskDetailDialog.DownloadAttributes">
+            Stáhnout
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter, EditorRequired]
+    public int TaskId { get; set; }
+
+    [Parameter, EditorRequired]
+    public int ImageId { get; set; }
+
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+}
