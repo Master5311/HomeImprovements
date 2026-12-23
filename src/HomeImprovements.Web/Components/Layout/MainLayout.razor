@@ -105,13 +105,25 @@
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
 
+    /// <summary>Only set on static server-rendered pages; there the theme comes from the cookie.</summary>
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     /// <summary>
     /// Static server-rendered pages (login, account) have no live connection, so buttons that
     /// need interactivity (menu, theme switch) are left out there. Links and forms still work.
     /// </summary>
     private bool IsStatic => RendererInfo.Name == "Static";
 
-    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+    protected override void OnInitialized()
+    {
+        if (IsStatic)
+        {
+            _isDarkMode = ThemeCookie.IsDark(HttpContext);
+        }
+
+        Navigation.LocationChanged += OnLocationChanged;
+    }
 
     protected override void OnParametersSet() => _errorBoundary?.Recover();
 
@@ -173,6 +185,8 @@
             _isDarkMode = dark;
             StateHasChanged();
         }
+
+        await TrySaveThemeCookieAsync();
     }
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
@@ -190,6 +204,21 @@
         catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException)
         {
             // Storage can be blocked (private window). The switch still works for this visit.
+        }
+
+        await TrySaveThemeCookieAsync();
+    }
+
+    /// <summary>Lets the static account pages render in the same theme (see <see cref="ThemeCookie"/>).</summary>
+    private async Task TrySaveThemeCookieAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("hiTheme.saveCookie", _isDarkMode ? "dark" : "light");
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException)
+        {
+            // Without the cookie the account pages fall back to the light theme.
         }
     }
 

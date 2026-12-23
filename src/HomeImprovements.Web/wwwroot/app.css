@@ -1,13 +1,17 @@
+/* The plain-HTML pages follow the light/dark MudBlazor palette (MudThemeProvider sets the --mud-palette-* variables);
+   the values after the comma are only used where no theme provider is present. */
 :root {
-    --hi-primary: #1565C0;
-    --hi-primary-dark: #0D47A1;
-    --hi-primary-light: #42A5F5;
-    --hi-surface: #FFFFFF;
-    --hi-text: #1B2A3A;
-    --hi-muted: #5F7284;
-    --hi-border: #B0BEC5;
-    --hi-danger: #C62828;
-    --hi-success: #2E7D32;
+    --hi-primary: var(--mud-palette-primary, #1565C0);
+    --hi-primary-dark: var(--mud-palette-primary-darken, #0D47A1);
+    --hi-primary-light: var(--mud-palette-primary-lighten, #42A5F5);
+    --hi-on-primary: var(--mud-palette-primary-text, #FFFFFF);
+    --hi-surface: var(--mud-palette-surface, #FFFFFF);
+    --hi-text: var(--mud-palette-text-primary, #1B2A3A);
+    --hi-muted: var(--mud-palette-text-secondary, #5F7284);
+    --hi-border: var(--mud-palette-lines-inputs, #B0BEC5);
+    --hi-disabled-bg: var(--mud-palette-action-disabled-background, #ECEFF1);
+    --hi-danger: var(--mud-palette-error, #C62828);
+    --hi-success: var(--mud-palette-success, #2E7D32);
 }
 
 html, body {
@@ -780,7 +784,8 @@ h1:focus {
     justify-content: center;
     padding: 1rem;
     box-sizing: border-box;
-    background: linear-gradient(160deg, var(--hi-primary-dark) 0%, var(--hi-primary) 55%, var(--hi-primary-light) 100%);
+    /* Fixed brand blues: in the dark palette the primary colour is a pale blue, which would wash out the card. */
+    background: linear-gradient(160deg, #0D47A1 0%, #1565C0 55%, #42A5F5 100%);
 }
 
 .hi-auth-card {
@@ -888,7 +893,7 @@ h1:focus {
     font: inherit;
     font-size: 1rem; /* at least 16px, so iOS doesn't zoom into the field */
     color: var(--hi-text);
-    background: #fff;
+    background: var(--hi-surface);
     border: 1px solid var(--hi-border);
     border-radius: 8px;
 }
@@ -899,7 +904,7 @@ h1:focus {
 }
 
 .hi-input:disabled {
-    background: #ECEFF1;
+    background: var(--hi-disabled-bg);
     color: var(--hi-muted);
 }
 
@@ -930,7 +935,7 @@ h1:focus {
     font: inherit;
     font-size: 1rem;
     font-weight: 500;
-    color: #fff;
+    color: var(--hi-on-primary);
     background: var(--hi-primary);
     border: 0;
     border-radius: 8px;
@@ -969,13 +974,13 @@ h1:focus {
 }
 
 .hi-alert-danger {
-    background: #FDECEA;
-    color: #B71C1C;
+    background: color-mix(in srgb, var(--hi-danger) 12%, var(--hi-surface));
+    color: color-mix(in srgb, var(--hi-danger) 80%, var(--hi-text));
 }
 
 .hi-alert-success {
-    background: #E8F5E9;
-    color: #1B5E20;
+    background: color-mix(in srgb, var(--hi-success) 12%, var(--hi-surface));
+    color: color-mix(in srgb, var(--hi-success) 80%, var(--hi-text));
 }
 
 .hi-field-error,

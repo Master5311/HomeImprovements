@@ -1,7 +1,10 @@
 @inherits LayoutComponentBase
+@using HomeImprovements.Web.Theme
 
 @* Layout of the pages for signed-out users (login, lockout). These pages are static server-rendered,
    so they use plain HTML styled in app.css instead of interactive MudBlazor inputs. *@
+<MudThemeProvider Theme="AppTheme.Theme" IsDarkMode="@ThemeCookie.IsDark(HttpContext)" />
+
 <div class="hi-auth">
     <div class="hi-auth-card">
         <div class="hi-brand">
@@ -17,3 +20,8 @@
     <a href="." class="reload">Načíst znovu</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+}
