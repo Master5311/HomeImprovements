@@ -219,7 +219,7 @@ else
             _focusPicker = true;
 
             var entry = result.Completion;
-            Snackbar.Add(
+            var confirmation = Snackbar.Add(
                 chosenDay == _context.Today
                     ? $"Zaznamenáno: {entry.ActivityName} (+{entry.StoryPoints} SP)"
                     : $"Zaznamenáno na {DateTimeDisplay.DayAfterNaPhrase(chosenDay)}: {entry.ActivityName} (+{entry.StoryPoints} SP)",
@@ -230,8 +230,9 @@ else
                     config.Action = "Zpět";
                     config.ActionColor = Color.Inherit;
                     config.OnClick = _ => UndoAsync(entry.Id, entry.ActivityName);
-                    config.VisibleStateDuration = 8000;
+                    config.VisibleStateDuration = ConfirmationDurationMs;
                 });
+            CloseAfterTimeout(confirmation);
 
             if (result.LimitReachedNow)
             {
@@ -262,6 +263,24 @@ else
         {
             await UndoAsync(entry.Id, entry.ActivityName);
         }
+    }
+
+    private const int ConfirmationDurationMs = 10_000;
+
+    /// <summary>
+    /// MudBlazor pauses a snackbar's timer while the pointer is over it, and on touch screens
+    /// that "hover" can stick, so the confirmation would never go away. Close it after the timeout regardless.
+    /// </summary>
+    private void CloseAfterTimeout(MudBlazor.Snackbar? snackbar)
+    {
+        if (snackbar is null)
+        {
+            return;
+        }
+
+        _ = Task.Delay(ConfirmationDurationMs).ContinueWith(
+            _ => InvokeAsync(() => Snackbar.Remove(snackbar)),
+            TaskScheduler.Default);
     }
 
     private async Task UndoAsync(int entryId, string activityName)
